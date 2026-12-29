@@ -34,6 +34,7 @@ button:active{background:var(--soft)}button:disabled{opacity:.5;cursor:default}
 .drink{display:grid;grid-template-columns:62px minmax(0,1fr);align-items:center;gap:12px;min-height:84px;padding:8px 12px 8px 8px;border-radius:14px}
 .pic{display:block;overflow:hidden;border-radius:9px;background:var(--soft);background:color-mix(in srgb,var(--c) 24%,var(--steel))}
 .pic svg{display:block;width:100%;height:100%}.drink .pic{width:62px;height:68px}.stage{height:224px;border-radius:14px;margin-top:12px}.stage.small{height:150px}
+.photo img{display:block;width:100%;height:100%;object-fit:cover}.stage.photo img{object-fit:contain}.stage.photo:not(.small){height:320px}
 .plates{list-style:none;display:grid;gap:3px;margin:12px 0;padding:0}
 .ing{display:grid;grid-template-columns:30px minmax(0,1fr) auto;align-items:center;gap:10px;min-height:44px;padding:5px 12px 5px 7px;border-radius:5px;background:var(--plate);color:var(--plateInk);font-variant-numeric:tabular-nums}
 .ing small{display:block;opacity:.75;font-size:14px}
@@ -192,7 +193,20 @@ function svg(d){const key=JSON.stringify([d.name,d.note,d.items]);if(drawn.has(k
     `<path d="${G[0]}" fill="none" stroke="var(--glass)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>`+(k.rim?`<path d="M${G[2][0]} ${G[2][2]}H${G[2][1]}" stroke="#fff" stroke-width="4.5" stroke-dasharray="2.5 1.5"/>`:'')+garnish(k,G)+'</svg>'};
   drawn.set(key,v);return v}
 /* svg() is built only from the fixed shapes and colours above, never from recipe text. */
-function pic(d,cls=''){const v=svg(d),e=h('span',{className:'pic '+cls});e.style.setProperty('--c',v.c);e.innerHTML=v.svg;return e}
+/* Someone's own pictures are shrunk and kept in this browser's database, by drink. They are never uploaded. */
+const photos=new Map();
+const photoDb=()=>new Promise((yes,no)=>{const q=indexedDB.open('my-shaker-pictures',1);q.onupgradeneeded=()=>q.result.createObjectStore('pics');q.onsuccess=()=>yes(q.result);q.onerror=()=>no(q.error)});
+async function photoStore(mode,work){const db=await photoDb();try{return await new Promise((yes,no)=>{const t=db.transaction('pics',mode),q=work(t.objectStore('pics'));t.oncomplete=()=>yes(q.result);t.onerror=t.onabort=()=>no(t.error||Error('Not saved'))})}finally{db.close()}}
+async function loadPhotos(){try{const keys=await photoStore('readonly',s=>s.getAllKeys()),all=await photoStore('readonly',s=>s.getAll());keys.forEach((k,i)=>typeof all[i]==='string'&&all[i].startsWith('data:image/')&&photos.set(k,all[i]));if(keys.length&&['list','drink'].includes(view.name)&&!/INPUT|TEXTAREA/.test(document.activeElement?.tagName))draw()}catch(e){note('Pictures not loaded: '+e?.message)}}
+async function setPhoto(id,file){const url=URL.createObjectURL(file);try{const im=new Image();im.src=url;try{await im.decode()}catch{throw Error('That file is not a picture this phone can open.')}
+    const k=Math.min(1,900/Math.max(im.naturalWidth,im.naturalHeight)),c=document.createElement('canvas');c.width=Math.max(1,Math.round(im.naturalWidth*k));c.height=Math.max(1,Math.round(im.naturalHeight*k));
+    const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(im,0,0,c.width,c.height);const data=c.toDataURL('image/jpeg',.82);
+    try{await photoStore('readwrite',s=>s.put(data,id))}catch{throw Error('This browser would not save the picture.')}photos.set(id,data);navigator.storage?.persist?.().catch(()=>{})}finally{URL.revokeObjectURL(url)}}
+async function dropPhoto(id){await photoStore('readwrite',s=>s.delete(id));photos.delete(id)}
+function photoTools(d){const own=photos.has(d.id),said=h('p',{role:'alert',style:'color:var(--stop)'});
+  const file=h('input',{type:'file',accept:'image/*',hidden:true,'aria-label':'Picture for '+d.name,onchange:async()=>{const f=file.files[0];if(!f)return;said.textContent='';try{await setPhoto(d.id,f);if(view.name==='drink'&&view.id===d.id)draw()}catch(e){said.textContent=e.message;file.value=''}}});
+  return h('div',{},h('div',{className:'row',style:'margin-top:8px'},h('button',{onclick:()=>file.click()},own?'Change picture':'Use my own picture'),own&&h('button',{onclick:async()=>{try{await dropPhoto(d.id);draw()}catch{said.textContent='The picture could not be removed.'}}},'Use the drawing')),file,said)}
+function pic(d,cls=''){if(photos.has(d.id)){const e=h('span',{className:'pic photo '+cls},h('img',{src:photos.get(d.id),alt:''}));e.style.setProperty('--c',svg(d).c);return e}const v=svg(d),e=h('span',{className:'pic '+cls});e.style.setProperty('--c',v.c);e.innerHTML=v.svg;return e}
 
 /* ---- lists ---- */
 const inList=(l,d)=>l.ids.includes(d.id);
@@ -439,7 +453,7 @@ drink(){const d=drinks.find(x=>x.id===view.id);if(!d)return screens.list();const
       changed&&h('button',{className:'wide',onclick:()=>go('edit',{draft:{name:d.name+' 2',mix:d.mix,note:[d.note,...b.add.filter(a=>!a.ml).map(a=>'Add '+a.amt+' '+a.name.toLowerCase()+'.')].filter(Boolean).join(' '),items:d.items.filter((_,k)=>!b.off.has(k)).map(i=>({...i})).concat(b.add.filter(a=>a.ml).map(a=>({name:a.name,ml:Math.max(1,Math.round(a.ml/b.x))})))}})},'Save this as a new drink'),
       h('button',{className:'wide',onclick:()=>go('edit',{id:d.id})},'Edit drink')].flat().filter(Boolean))};
   fill();
-  return[h('button',{onclick:()=>go('list')},cur()?cur().name:'All drinks'),pic(d,'stage'),h('h1',{},d.name),
+  return[h('button',{onclick:()=>go('list')},cur()?cur().name:'All drinks'),pic(d,'stage'),photoTools(d),h('h1',{},d.name),
     h('div',{className:'chips',role:'group','aria-label':'Put this drink in a list'},own.lists.map(l=>h('button',{'aria-pressed':String(inList(l,d)),onclick:()=>{toggle(l,d);draw()}},(inList(l,d)?'✓ ':'+ ')+l.name))),
     h('div',{className:'count',role:'group','aria-label':'How many drinks'},chips,num),panel]},
 run(){const mixer=(r,d)=>{const fizz=fizzIn(r),plan=fizz||d.mix==='none'?'slow':d.mix,now=r.mix||plan,verb=now==='slow'?'Stir':'Mix';
@@ -506,14 +520,14 @@ edit(){const old=drinks.find(x=>x.id===view.id),d=view.draft??=structuredClone(o
     h('label',{},'Mixing',h('select',{onchange:e=>d.mix=e.target.value},Object.entries(MIX).map(([k,v])=>h('option',{value:k,selected:k===d.mix},v[0])))),
     h('label',{},'Notes',h('textarea',{rows:2,value:d.note,oninput:e=>d.note=e.target.value})),err,
     h('div',{className:'row'},h('button',{onclick:()=>old?go('drink',{id:old.id}):go('list')},'Cancel'),h('button',{className:'go',onclick:keep},'Save')),
-    old&&h('button',{className:'stop wide',onclick:e=>{if(!e.target.sure){e.target.sure=true;e.target.textContent='Tap again to delete';return}keepOwn({...own,lists:own.lists.map(l=>({...l,ids:l.ids.filter(i=>i!==old.id)})),mine:own.mine.filter(x=>x.id!==old.id),gone:base.some(x=>x.id===old.id)?[...new Set([...own.gone,old.id])]:own.gone});go('list')}},'Delete drink')]},
+    old&&h('button',{className:'stop wide',onclick:e=>{if(!e.target.sure){e.target.sure=true;e.target.textContent='Tap again to delete';return}keepOwn({...own,lists:own.lists.map(l=>({...l,ids:l.ids.filter(i=>i!==old.id)})),mine:own.mine.filter(x=>x.id!==old.id),gone:base.some(x=>x.id===old.id)?[...new Set([...own.gone,old.id])]:own.gone});dropPhoto(old.id).catch(()=>{});go('list')}},'Delete drink')]},
 more(){const t=h('textarea',{rows:6,value:JSON.stringify(own),'aria-label':'Backup text'}),m=h('p',{role:'status'});
   return[h('button',{onclick:()=>go('list')},'All drinks'),h('h1',{},'Backup'),
-    h('p',{className:'soft'},'Drinks you add or change are saved only on this phone. Copy this text somewhere safe, or paste a backup over it and restore.'),t,
+    h('p',{className:'soft'},'Drinks you add or change are saved only on this phone. Copy this text somewhere safe, or paste a backup over it and restore. Your own pictures are not in this text, so keep the originals.'),t,
     h('div',{className:'row',style:'margin-top:10px'},h('button',{onclick:async()=>{try{await navigator.clipboard.writeText(t.value);m.textContent='Copied'}catch{t.select();m.textContent='Selected. Now copy it.'}}},'Copy'),
       h('button',{onclick:()=>{try{const a=JSON.parse(t.value);if(!Array.isArray(a?.mine)||!Array.isArray(a.gone)||!a.mine.every(d=>valid(d)&&typeof d.id==='string'))throw 0;const mine=a.mine.map(d=>({id:d.id,name:d.name,mix:d.mix,note:String(d.note||''),...(d.full===true?{full:true}:{}),items:d.items.map(({name,ml,top,about})=>({name,ml,...(top===true?{top}:{}),...(about===true?{about}:{})}))}));if(!keepOwn({mine,gone:a.gone.map(String),bar:Array.isArray(a.bar)?a.bar.filter(x=>typeof x==='string'&&x.trim()):[],lists:cleanLists(a.lists)}))throw 0;m.textContent='Restored your '+mine.length+' drinks, your bar and your lists'}catch{m.textContent='That is not a complete backup, so nothing changed.'}}},'Restore')),m,
     h('p',{},h('a',{href:'drinks-credits.txt',style:'color:var(--text)'},'Where the drinks list comes from')),h('h2',{},'Shaker log'),h('div',{id:'log'},lines.join('\n')||'Nothing yet')]}
 };
 function draw(){app.replaceChildren(...screens[view.name]().filter(Boolean));$('bar').inert=!!(run&&!run.over)}
-$('connect').onclick=connect;drinks=merge();draw();library();
+$('connect').onclick=connect;drinks=merge();draw();library();loadPhotos();
 </script></body></html>
