@@ -211,7 +211,8 @@ const KINDS=[
  [/st ?germain|elderflower liqueur/,'elderflower liqueur'],[/chambord|raspberry liqueur/,'raspberry liqueur'],[/passoa|passion ?fruit liqueur/,'passion fruit liqueur'],[/sloe gin/,'sloe gin'],[/\bgin\b|bombay sapphire|tanqueray/,'gin'],[/cognac|brandy(?! liqueur)/,null],
  [/(simple|sugar|cane|gomme|bar) syrup|syrup de gomme/,'simple syrup'],[/(cream|milk) of coconut/,'cream of coconut'],
  [/^(fresh(ly)?( squeezed)? )?lime( juice)?$/,'lime juice'],[/^(fresh(ly)?( squeezed)? )?lemon( juice)?$/,'lemon juice'],[/^(fresh(ly)?( squeezed)? )?orange juice$/,'orange juice'],
- [/(heavy|double|whipping|light|single) cream|^cream$/,'cream'],[/espresso|^(black |strong |fresh |cold brew )*coffee$/,'coffee'],[/egg white/,'egg white']];
+ [/(heavy|double|whipping|light|single) cream|^cream$/,'cream'],[/espresso|^(black |strong |fresh |cold brew )*coffee$/,'coffee'],[/egg white/,'egg white'],
+ [/\btonic\b(?! wine)/,'tonic'],[/^(carbonated |diet )?(coke|cola|coca cola|pepsi)( coke)?$/,'cola'],[/^(club soda|soda|soda water|seltzer|sparkling water|carbonated water|topo chico)$/,'soda water'],[/ginger beer/,'ginger beer']];
 const plain=t=>t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9 ]/g,' ').replace(/\b(fresh|freshly|squeezed|premium|chilled)\b/g,' ').replace(/\s+/g,' ').trim();
 const kinds=new Map();
 function kind(name){let k=kinds.get(name);if(k)return k;const t=plain(name);const m=KINDS.find(x=>x[0].test(t));
@@ -325,13 +326,34 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden&&run&&run.k
 
 /* ---- screens ---- */
 const cur=()=>own.lists.find(l=>l.id===list);
+/* Tonic, soda and dashes never go in the shaker, so recipes keep them in the notes. They still count as ingredients. */
+const extraOf=new Map();
+function extras(d){const key=d.id+d.note;let x=extraOf.get(key);if(x)return x;x=[];
+  const add=t=>{t=t.replace(/^(?:about |a |an |the |\d+(?:[.,/]\d+)?|\.\d+|\s)+/i,'').replace(/^(?:fl )?(?:oz|ounces?|ml|cl|dash(?:es)?|drops?|leaves|leaf|slices?|sprigs?|pieces?|pinch(?:es)?|cubes?|wedges?|wheels?|twists?|peel|strips?|sticks?|stalks?|branch(?:es)?|chunks?|bunch|bottles?|cans?|parts?|pcs?|gm?|inch|quarter|sprinkles?(?: of)?|drizzle|rinse|line|scoop|tablespoons?|tbsp|teaspoons?|tsp|(?:bar ?|tea ?)?spoons?|splash|spash|cups?)\b\s*(?:of )?/i,'').split(/,| in (?:the|a) | to (?:the|a|your|fill) | and (?:gently |lightly )?(?:stir|garnish|serve|fill)| until |\(/i)[0].trim();
+    if(!t||t.length>45||/\bice\b|ingredients|remaining|alcohol|glass|garnish|^(?:long|dr)$|^[^a-z]/i.test(t))return;t=t[0].toUpperCase()+t.slice(1);const k=kind(t).key;if(!d.items.concat(x.map(name=>({name}))).some(i=>kind(i.name).key===k))x.push(t)};
+  const top=/\btop(?:ped)?(?: up| off| it)? with (.+?)(?=[.;](?:\s|$)|$)/i.exec(d.note);if(top)add(top[1]);
+  for(const m of d.note.matchAll(/(?:^|\. )Add ((?:\d|\.\d).*?)(?=[.;](?:\s|$)|$)/g))add(m[1]);
+  extraOf.set(key,x);return x}
+const parts=d=>d.items.map(i=>i.name).concat(extras(d));
+const flat=t=>t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[’']/g,'').replace(/\s+/g,' ').trim();
+/* Every ingredient typed must be in the drink. "gin" is the whole word, so it does not find ginger beer; half-typed words still match. */
+function search(text){const q=flat(text);if(!q)return drinks;
+  const all=[...new Set(drinks.flatMap(parts))],esc=t=>t.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+  const names=t=>{const k=kind(t).key;for(const re of[new RegExp('(^|[^a-z])'+esc(t)+'(s|es)?($|[^a-z])'),new RegExp('(^|[^a-z])'+esc(t))]){const f=all.filter(n=>re.test(flat(n))||(k&&(kind(n).key===k||kind(n).family===k)));if(f.length)return new Set(f)}return null};
+  const known=t=>new RegExp('(^|[^a-z])'+esc(t));const every=(terms,strict)=>{const sets=terms.map(names);if(strict&&sets.includes(null))return[];return drinks.filter(d=>{const l=parts(d);return sets.every((s,i)=>s?l.some(n=>s.has(n)):flat(d.name).includes(terms[i]))})};
+  const terms=q.split(/,|\band\b|&|\+/).map(t=>t.trim()).filter(Boolean);if(!terms.length)return drinks;
+  /* "gin tonic" without a comma: if no ingredient is called that, each word is its own ingredient. */
+  const words=terms.length===1&&q.includes(' ')&&!all.some(n=>known(q).test(flat(n)))?every(q.split(' '),true):[];
+  const hit=new Set(words.length?words:every(terms));
+  if(!q.includes(','))drinks.forEach(d=>flat(d.name).includes(q)&&hit.add(d));
+  return drinks.filter(d=>hit.has(d))}
 const screens={
-list(){const box=h('ul',{className:'list'}),count=h('p',{className:'soft',role:'status'});const fill=()=>{const terms=find.toLowerCase().split(/,|\band\b|&/).map(x=>x.trim()).filter(Boolean),have=shelf();
-    let hit=drinks.filter(d=>terms.every(q=>d.name.toLowerCase().includes(q)||d.items.some(i=>i.name.toLowerCase().includes(q)||kind(i.name).key===kind(q).key)));
+list(){const box=h('ul',{className:'list'}),count=h('p',{className:'soft',role:'status'});const fill=()=>{const have=shelf();
+    let hit=search(find);
     const L=own.lists.find(l=>l.id===list);if(L)hit=hit.filter(d=>inList(L,d));
     if(show!=='all')hit=hit.map(d=>[d,missing(d,have).length]).filter(x=>x[1]<=+show).sort((a,b)=>a[1]-b[1]).map(x=>x[0]);
     const shown=hit.slice(0,60);count.textContent=hit.length>60?'Showing 60 of '+hit.length+'. Search to narrow it down.':hit.length+(hit.length===1?' drink':' drinks');
-    box.replaceChildren(...(hit.length?shown.map(d=>h('li',{},h('button',{className:'drink',onclick:()=>go('drink',{id:d.id})},pic(d),h('span',{},h('b',{},d.name),h('small',{},d.items.map(i=>i.name).join(', ')),(m=>show!=='all'&&m.length?h('small',{className:'need'},'Need '+joined(m)):'')(missing(d,have)))))):[h('li',{className:'soft'},L&&!L.ids.length?'Nothing in this list yet. Open a drink and tap the list’s name to add it.':'No drinks match')]))};fill();
+    box.replaceChildren(...(hit.length?shown.map(d=>h('li',{},h('button',{className:'drink',onclick:()=>go('drink',{id:d.id})},pic(d),h('span',{},h('b',{},d.name),h('small',{},parts(d).join(', ')),(m=>show!=='all'&&m.length?h('small',{className:'need'},'Need '+joined(m)):'')(missing(d,have)))))):[h('li',{className:'soft'},L&&!L.ids.length?'Nothing in this list yet. Open a drink and tap the list’s name to add it.':'No drinks match')]))};fill();
   const cur=own.lists.find(l=>l.id===list);
   return[h('h1',{},cur?cur.name:'Drinks'),h('div',{className:'chips',role:'group','aria-label':'Lists'},[{id:'',name:'All'},...own.lists].map(l=>h('button',{'aria-pressed':String(l.id===(cur?.id||'')),onclick:()=>{list=l.id;draw()}},l.name)),h('button',{'aria-label':'Make or change lists',onclick:()=>go('lists')},'Lists +')),h('input',{type:'search',placeholder:'Drink, or ingredients like gin, lime','aria-label':'Search',value:find,oninput:e=>{find=e.target.value;fill()}}),
     own.bar.length?h('select',{'aria-label':'Which drinks to show',style:'margin-top:10px',onchange:e=>{show=e.target.value;fill()}},[['all','All drinks'],['0','What I can make now'],['1','Missing one thing at most'],['2','Missing two things at most']].map(([v,t])=>h('option',{value:v,selected:v===show},t))):null,
