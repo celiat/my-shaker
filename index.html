@@ -219,7 +219,8 @@ function kind(name){let k=kinds.get(name);if(k)return k;const t=plain(name);cons
   k=m&&m[1]?{key:m[1],family:m[2]||null}:/cognac|brandy/.test(t)&&!/liqueur|apricot|cherry|peach|apple|pear|plum|berry/.test(t)?{key:'brandy',family:null}:{key:t.split(' ').map(w=>w.replace(/([^s])s$/,'$1')).sort().join(' '),family:null};kinds.set(name,k);return k}
 /* A recipe that just says "rum" or "whiskey" is happy with any of them; "white rum" needs white rum. */
 function shelf(){const have=new Set();own.bar.forEach(b=>{const k=kind(b);have.add(k.key);if(k.family)have.add(k.family)});return have}
-const missing=(d,have)=>[...new Map(d.items.filter(i=>!have.has(kind(i.name).key)).map(i=>[kind(i.name).key,i.name])).values()];
+/* Mixers topped up in the glass, such as tonic, count too. Bitters and garnishes do not. */
+const missing=(d,have)=>[...new Map(d.items.map(i=>i.name).concat(extras(d).mixers).filter(n=>!have.has(kind(n).key)).map(n=>[kind(n).key,n])).values()];
 const joined=a=>a.length<2?a.join(''):a.slice(0,-1).join(', ')+' and '+a.at(-1);
 
 /* ---- reading recipes ---- */
@@ -328,10 +329,10 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden&&run&&run.k
 const cur=()=>own.lists.find(l=>l.id===list);
 /* Tonic, soda and dashes never go in the shaker, so recipes keep them in the notes. They still count as ingredients. */
 const extraOf=new Map();
-function extras(d){const key=d.id+d.note;let x=extraOf.get(key);if(x)return x;x=[];
-  const add=t=>{t=t.replace(/^(?:about |a |an |the |\d+(?:[.,/]\d+)?|\.\d+|\s)+/i,'').replace(/^(?:fl )?(?:oz|ounces?|ml|cl|dash(?:es)?|drops?|leaves|leaf|slices?|sprigs?|pieces?|pinch(?:es)?|cubes?|wedges?|wheels?|twists?|peel|strips?|sticks?|stalks?|branch(?:es)?|chunks?|bunch|bottles?|cans?|parts?|pcs?|gm?|inch|quarter|sprinkles?(?: of)?|drizzle|rinse|line|scoop|tablespoons?|tbsp|teaspoons?|tsp|(?:bar ?|tea ?)?spoons?|splash|spash|cups?)\b\s*(?:of )?/i,'').split(/,| in (?:the|a) | to (?:the|a|your|fill) | and (?:gently |lightly )?(?:stir|garnish|serve|fill)| until |\(/i)[0].trim();
-    if(!t||t.length>45||/\bice\b|ingredients|remaining|alcohol|glass|garnish|^(?:long|dr)$|^[^a-z]/i.test(t))return;t=t[0].toUpperCase()+t.slice(1);const k=kind(t).key;if(!d.items.concat(x.map(name=>({name}))).some(i=>kind(i.name).key===k))x.push(t)};
-  const top=/\btop(?:ped)?(?: up| off| it)? with (.+?)(?=[.;](?:\s|$)|$)/i.exec(d.note);if(top)add(top[1]);
+function extras(d){const key=d.id+d.note;let x=extraOf.get(key);if(x)return x;x=[];x.mixers=[];
+  const add=(t,top)=>{t=t.replace(/^(?:about |a |an |the |\d+(?:[.,/]\d+)?|\.\d+|\s)+/i,'').replace(/^(?:fl )?(?:oz|ounces?|ml|cl|dash(?:es)?|drops?|leaves|leaf|slices?|sprigs?|pieces?|pinch(?:es)?|cubes?|wedges?|wheels?|twists?|peel|strips?|sticks?|stalks?|branch(?:es)?|chunks?|bunch|bottles?|cans?|parts?|pcs?|gm?|inch|quarter|sprinkles?(?: of)?|drizzle|rinse|line|scoop|tablespoons?|tbsp|teaspoons?|tsp|(?:bar ?|tea ?)?spoons?|splash|spash|cups?)\b\s*(?:of )?/i,'').split(/,| in (?:the|a) | to (?:the|a|your|fill) | and (?:gently |lightly )?(?:stir|garnish|serve|fill)| until | or |\(/i)[0].trim();
+    if(!t||t.length>45||/\bice\b|ingredients|remaining|alcohol|glass|garnish|^(?:long|dr)$|^[^a-z]/i.test(t))return;t=t[0].toUpperCase()+t.slice(1);const k=kind(t).key;if(!d.items.concat(x.map(name=>({name}))).some(i=>kind(i.name).key===k)){x.push(t);if(top||FIZZ.test(t))x.mixers.push(t)}};
+  const top=/\btop(?:ped)?(?: up| off| it)? with (.+?)(?=[.;](?:\s|$)|$)/i.exec(d.note);if(top)add(top[1],true);
   for(const m of d.note.matchAll(/(?:^|\. )Add ((?:\d|\.\d).*?)(?=[.;](?:\s|$)|$)/g))add(m[1]);
   extraOf.set(key,x);return x}
 const parts=d=>d.items.map(i=>i.name).concat(extras(d));
@@ -389,7 +390,7 @@ run(){const mixer=(r,d)=>{const fizz=hasFizz(d),now=fizz?'slow':r.mix||(d.mix===
     !busy&&d.note&&h('p',{},d.note),
     !busy&&h('button',{className:'wide',onclick:()=>{run=null;go('list')}},'Done')]},
 bar(){const t=h('textarea',{rows:3,placeholder:'White rum, bourbon, lime juice','aria-label':'Bottles to add'}),m=h('p',{role:'status'},view.msg||'');
-  const have=shelf(),need=new Map();if(own.bar.length)drinks.forEach(d=>{const x=missing(d,have);if(x.length===1){const k=kind(x[0]).key,e=need.get(k)||{name:x[0],n:0};e.n++;need.set(k,e)}});
+  const have=shelf(),need=new Map();if(own.bar.length)drinks.forEach(d=>{const x=missing(d,have);if(x.length===1){const k=kind(x[0]).key,e=need.get(k)||{name:x[0],n:0};e.n++;if(x[0].length<e.name.length)e.name=x[0];need.set(k,e)}});
   const buy=[...need.values()].sort((a,b)=>b.n-a.n).slice(0,8),can=own.bar.length?drinks.filter(d=>!missing(d,have).length).length:0;
   const add=()=>{const known=new Set(own.bar.map(b=>kind(b).key)),n=[];t.value.split(/[\n,;]+/).map(x=>label(tidy(x))).filter(Boolean).forEach(x=>{const k=kind(x).key;if(!known.has(k)){known.add(k);n.push(x.slice(0,60))}});
     if(!n.length){m.textContent=t.value.trim()?'Those are already in your bar.':'Type or paste some bottles first.';return}
@@ -400,7 +401,7 @@ bar(){const t=h('textarea',{rows:3,placeholder:'White rum, bourbon, lime juice',
     buy.length>0&&h('ul',{className:'list'},buy.map(b=>h('li',{},h('button',{onclick:()=>{show='1';find=b.name;go('list')}},h('b',{},b.name),h('small',{},'Would let you make '+b.n+' more'))))),
     own.bar.length>0&&h('h2',{},'On my shelf'),
     own.bar.length>0&&h('ul',{className:'list'},own.bar.map(b=>h('li',{className:'shelf'},h('span',{},b),h('button',{'aria-label':'Remove '+b,onclick:()=>{keepOwn({...own,bar:own.bar.filter(x=>x!==b)});view.msg='';draw()}},'×')))),
-    h('p',{className:'soft'},'This checks what goes in the shaker. Garnishes, bitters and top-ups are in each drink’s notes.')]},
+    h('p',{className:'soft'},'This checks what goes in the shaker and the mixers you top up with, such as tonic. It doesn’t check garnishes or bitters.')]},
 add(){const t=h('textarea',{rows:6,value:view.text||'',placeholder:'Paper plane\n\nor a page link\n\nor a whole recipe',oninput:e=>view.text=e.target.value}),m=h('p',{role:'status'},view.msg||'');
   const me=view,use=d=>drinks.includes(d)?go('drink',{id:d.id}):go('edit',{draft:structuredClone(d),found:true});
   const find=async e=>{const q=t.value.trim();if(!q)return m.textContent='Type or paste something first.';
