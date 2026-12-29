@@ -101,3 +101,10 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+Stories, steps and garnishes (stories.json)
+Steps, garnishes, glasses and most stories come from the same open recipe collections: Bar Assistant (MIT) and Open Drinks (MIT).
+Longer write-ups are cut to a short quote. Each drink links to the page its recipe came from, when one is recorded.
+The stories for the drinks built into the app were written for it.
+"From Wikipedia" text is read live from en.wikipedia.org by your phone. Its authors license it under CC BY-SA 4.0:
+https://creativecommons.org/licenses/by-sa/4.0/
