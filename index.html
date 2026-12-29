@@ -43,6 +43,10 @@ button:active{background:var(--soft)}button:disabled{opacity:.5;cursor:default}
 input,select,textarea{width:100%;min-height:48px;padding:10px 12px;border:1px solid var(--rule);border-radius:12px;background:var(--steel)}
 label{display:block;margin-top:14px;font-size:15px;color:var(--iron2)}label>*{margin-top:4px;color:var(--iron);font-size:17px}
 .edit{display:grid;grid-template-columns:1fr 84px 48px;gap:8px;margin-top:8px}.edit button{padding:0}
+.chips.three{display:grid;grid-template-columns:repeat(3,1fr)}.chips.three button{font-size:17px}
+.count{display:grid;grid-template-columns:repeat(4,1fr) 1.3fr;gap:8px;margin:10px 0}.count button{padding:0;border:1.5px solid var(--p);background:none;color:var(--text)}.count button[aria-pressed=true]{background:var(--p);color:var(--pInk)}.count input{text-align:center;padding:10px 4px}
+.ing.can{grid-template-columns:30px minmax(0,1fr) auto 44px;padding-right:2px}.ing button{min-height:44px;width:44px;padding:0;border:0;background:none;color:inherit;font-size:22px;font-weight:400}.ing.off span{opacity:.6}.ing.off span:first-of-type{text-decoration:line-through}.ing.off small{text-decoration:none;display:inline-block}
+details.more summary{min-height:44px;display:flex;align-items:center;font-weight:700;color:var(--text);cursor:pointer}
 .times{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .msg{background:var(--p);color:var(--pInk);border-radius:14px;padding:16px;font:800 28px/1.05 var(--display);letter-spacing:.02em;margin:12px 0}
 #log{white-space:pre-wrap;overflow-wrap:anywhere;font:13px/1.5 ui-monospace,monospace;max-height:220px;overflow:auto}
@@ -54,7 +58,7 @@ label{display:block;margin-top:14px;font-size:15px;color:var(--iron2)}label>*{ma
 /* Shaker commands: see shaker-pro-protocol.md. 206 = pour with motor off, 202 = cancel and stop.
    The motor starts at once with 204/205/200, so pouring and mixing are kept apart on purpose. */
 const NUS='6e400001-b5a3-f393-e0a9-e50e24dcca9e',TX='6e400002-b5a3-f393-e0a9-e50e24dcca9e',RX='6e400003-b5a3-f393-e0a9-e50e24dcca9e';
-const MIX={none:['Off, but I can stir at the end'],slow:['Slow stir','204'],medium:['Medium','205'],fast:['Fast','200']};
+const MIX={none:['Off, but I can stir at the end'],slow:['Soft','204'],medium:['Medium','205'],fast:['Hard','200']};
 const OZ=30,MAX_ITEMS=14,MAX_ML=600,BIG=180;
 const frame=(code,list)=>[code,...list,...Array(14).fill(0)].slice(0,15).join(',');
 const START=[
@@ -302,7 +306,7 @@ const fizzIn=r=>r.stage!=='still'&&hasFizz(r.drink);
 let lock=null;
 async function awake(){const r=run;try{const l=await navigator.wakeLock?.request('screen');if(l){if(run===r&&!r.over)lock=l;else l.release()}}catch{}}
 const FAST='200',BURST=1000;
-function startMix(d,secs,mix=run?.mix||d.mix){const{stage='all',got=[]}=run||{},gentle=stage!=='still'&&hasFizz(d),code=MIX[mix][1];begin('mix',d,gentle?code:FAST,[30],{stage,got});run.mix=mix;run.left=secs;awake();if(code!==FAST&&!gentle)run.burst={code}}
+function startMix(d,secs,mix=run?.mix||d.mix){const{stage='all',got=[]}=run||{},gentle=stage!=='still'&&hasFizz(d)&&mix==='slow',code=MIX[mix][1];begin('mix',d,gentle?code:FAST,[30],{stage,got});run.mix=mix;run.left=secs;awake();if(code!==FAST&&!gentle)run.burst={code}}
 function burstOver(r){r.ack=setTimeout(()=>{if(run!==r||r.over||r.stopping)return;r.burst.ending=true;send('202').catch(()=>{});
   r.quiet=setTimeout(()=>{if(run===r&&!r.over)stop('The shaker did not switch speed, so mixing was stopped.')},4000)},BURST)}
 function realSpeed(r){clearTimeout(r.quiet);const code=r.burst.code;r.burst=null;r.step=-1;
@@ -360,7 +364,20 @@ function complete(d){if(d.full)return d;let w=whole.get(d);if(w)return w;const i
   const has=new Set(items.map(i=>kind(i.name).key)),said=d.note.match(/.+?(?:\.(?=\s|$)|$)\s*/g)||[];
   const noted=said.filter(t=>{if(!took.length||!/^\s*(Top with|Add [\d.])/.test(t))return true;const x=extras({id:'',note:t.trim(),items:[]});return!(x.length&&x.every(n=>has.has(kind(n).key)))}).join('').trim();
   w={...d,note:noted,items:inOrder(items)};whole.set(d,w);return w}
-const byHand=d=>{const x=extras(d);return x.map((n,k)=>h('li',{className:'ing'},h('i',{},String(d.items.length+k+1)),h('span',{},n,h('small',{},x.mixers.includes(n)?'Add in the glass':'Add by hand')),h('span',{},x.amt[n])))};
+/* ---- this pour only ---- */
+/* How many drinks, what to leave out and what to add. Nothing here changes the saved recipe. */
+let batch=null;
+const batchOf=d=>batch?.id===d.id?batch:batch={id:d.id,x:1,off:new Set(),add:[]};
+const times=(amt,x)=>x===1?amt:amt.replace(/^[\d.]+/,n=>+(n*x).toFixed(2)).replace(/ · (\d+) ml/,(_,m)=>' · '+Math.round(m*x)+' ml');
+function made(d){const b=batchOf(d),of=i=>({...i,ml:Math.max(1,Math.round(i.ml*b.x)),each:i.ml});
+  return{...d,src:d,x:b.x,items:inOrder(d.items.filter((_,k)=>!b.off.has(k)).map(of).concat(b.add.filter(a=>a.ml))),later:d.items.filter((_,k)=>b.off.has(k)).map(of),hand:b.add.filter(a=>!a.ml)}}
+/* A plain number means ounces. Dashes and other small amounts are listed, not weighed. */
+function readAmount(t){t=tidy(t);if(!t)return{error:'Type an amount, such as 1 oz or 3 dashes.'};
+  const bare=new RegExp('^(?:'+NUM+')$').test(t),a=amount(bare?t+' oz':t);
+  if(a)return a.ml>=5?{ml:a.ml}:{amt:bare?t+' oz':t};
+  return bare||AMOUNT.test(t)?{error:'That amount does not work. Use up to 20 oz.'}:{amt:t}}
+const laterRows=d=>(d.later||[]).map(i=>h('li',{className:'ing'},h('i',{},'+'),h('span',{},i.name,h('small',{},'Add later'+(d.x>1?', '+oz(i.each)+' in each drink':''))),h('span',{},oz(i.ml)+' · '+i.ml+' ml'))).concat((d.hand||[]).map(a=>h('li',{className:'ing'},h('i',{},'+'),h('span',{},a.name,h('small',{},'Add by hand')),h('span',{},a.amt))));
+const byHand=(d,x1=1,from=d.items.length)=>{const x=extras(d);return x.map((n,k)=>h('li',{className:'ing'},h('i',{},String(from+k+1)),h('span',{},n,h('small',{},x.mixers.includes(n)?'Add in the glass':'Add by hand')),h('span',{},times(x.amt[n],x1))))};
 const parts=d=>d.items.map(i=>i.name).concat(extras(d));
 const flat=t=>t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[’']/g,'').replace(/\s+/g,' ').trim();
 /* Every ingredient typed must be in the drink. "gin" is the whole word, so it does not find ginger beer; half-typed words still match. */
@@ -392,33 +409,59 @@ lists(){const t=h('input',{placeholder:'Summer, brunch, winter','aria-label':'Ne
   return[h('button',{onclick:()=>go('list')},'All drinks'),h('h1',{},'My lists'),h('label',{},'New list',t),h('button',{className:'go wide',onclick:()=>{const e=newList(t.value);if(e)m.textContent=e;else draw()}},'Make list'),m,
     h('ul',{className:'list'},own.lists.map(l=>h('li',{className:'shelf'},h('span',{},h('b',{},l.name),h('small',{},l.ids.filter(i=>drinks.some(d=>d.id===i)).length+' drinks')),h('button',{style:'width:auto;padding:0 10px','aria-label':'Delete list '+l.name,onclick:e=>{const b=e.currentTarget;if(!b.sure){b.sure=true;b.textContent='Tap again';return}if(list===l.id)list='';keepOwn({...own,lists:own.lists.filter(x=>x.id!==l.id)});draw()}},'Delete')))),
     h('p',{className:'soft'},'Deleting a list keeps the drinks.')]},
-drink(){const d=drinks.find(x=>x.id===view.id);if(!d)return screens.list();const need=own.bar.length?missing(d,shelf()):null;
+drink(){const d=drinks.find(x=>x.id===view.id);if(!d)return screens.list();const need=own.bar.length?missing(d,shelf()):null,b=batchOf(d);
+  const panel=h('div'),chips=[1,2,3,4].map(n=>h('button',{onclick:()=>{b.x=n;num.value='';fill()}},n+'x'));
+  const num=h('input',{inputMode:'decimal',placeholder:'Other','aria-label':'Other number of drinks',maxLength:4,value:[1,2,3,4].includes(b.x)?'':String(b.x),oninput:()=>{const n=Number(num.value.replace(',','.'));bad=!!num.value.trim()&&!(n>=.25&&n<=50);b.x=!num.value.trim()?1:bad?b.x:n;fill()}});let bad=false;
+  const row=(i,k,no)=>{const off=b.off.has(k),ml=Math.max(1,Math.round(i.ml*b.x)),two=twoPours(m)&&late(i);
+    return h('li',{className:'ing can'+(off?' off':'')},h('i',{},off?'–':String(no)),h('span',{},i.name,(off||two||i.about)&&h('small',{},off?'Left out, add it later':[two&&'Poured after mixing',i.about&&'Recipe gives no amount'].filter(Boolean).join('. '))),h('span',{},(i.about?'About ':'')+oz(ml)+' · '+ml+' ml'),
+      h('button',{'aria-label':(off?'Put back ':'Leave out ')+i.name,onclick:()=>{off?b.off.delete(k):b.off.add(k);fill()}},off?'↺':'×'))};
+  let m;
+  const added=(a,no)=>h('li',{className:'ing can'},h('i',{},a.ml?String(no):'+'),h('span',{},a.name,h('small',{},a.ml?(twoPours(m)&&late(a)?'Added, poured after mixing':'Added for this pour'):'Added, by hand')),h('span',{},a.ml?oz(a.ml)+' · '+a.ml+' ml':a.amt),h('button',{'aria-label':'Remove '+a.name,onclick:()=>{b.add=b.add.filter(x=>x!==a);fill()}},'×'));
+  const name=h('input',{placeholder:'Hot sauce','aria-label':'Ingredient to add',maxLength:60}),amt=h('input',{placeholder:'1 oz','aria-label':'Amount to add',maxLength:20}),said=h('p',{role:'alert',style:'color:var(--stop)'});
+  const addIt=()=>{const n=name.value.trim();if(!n)return said.textContent='Type what to add.';const a=readAmount(amt.value);if(a.error)return said.textContent=a.error;
+    said.textContent='';b.add.push({name:n[0].toUpperCase()+n.slice(1),...a});name.value=amt.value='';form.open=false;fill()};
+  const form=h('details',{className:'more'},h('summary',{},'Add an ingredient for this pour'),h('div',{className:'edit'},name,amt,h('button',{'aria-label':'Add it',onclick:addIt},'+')),said,h('p',{className:'soft'},'The amount is for the whole pour, not each drink. A plain number means ounces.'));
+  const fill=()=>{m=made(d);chips.forEach((c,k)=>c.setAttribute('aria-pressed',String(b.x===k+1&&!num.value.trim())));
+    const ml=total(m),full=ml>MAX_ML,many=m.items.length>MAX_ITEMS,fits=full&&d.items.map((i,k)=>k).filter(k=>!b.off.has(k)&&late(d.items[k])),room=full&&fits.length&&ml-fits.reduce((a,k)=>a+Math.round(d.items[k].ml*b.x),0),changed=b.off.size||b.add.length;
+    const seen=[...d.items.map((i,k)=>({i,k,off:b.off.has(k)})),...b.add.map(a=>({i:a,a}))];
+    const pours=inOrder(seen.filter(x=>!x.off&&x.i.ml).map(x=>({...x.i,x}))).map(y=>y.x),rest=seen.filter(x=>x.off||!x.i.ml);
+    panel.replaceChildren(...[
+      h('ul',{className:'plates'},pours.map((x,n)=>x.a?added(x.a,n+1):row(x.i,x.k,n+1)),rest.map(x=>x.a?added(x.a):row(x.i,x.k)),byHand(d,b.x,m.items.length)),
+      h('p',{className:'soft'},bad?'Type a number from 0.25 to 50.':'In the shaker: '+oz(ml)+' of 20 oz'+(b.x===1?'':', '+b.x+' drinks')+'.'),
+      full&&h('p',{style:'color:var(--stop);font-weight:700'},'That is too much for the shaker. Leave something out, or make fewer.'),
+      full&&fits.length>0&&room>0&&room<=MAX_ML&&h('button',{className:'wide',onclick:()=>{fits.forEach(k=>b.off.add(k));fill()}},'Leave out the '+joined(fits.map(k=>d.items[k].name)).toLowerCase()+' and add it later'),
+      many&&h('p',{style:'color:var(--stop);font-weight:700'},'The shaker can pour 14 ingredients at most.'),
+      form,
+      need&&h('p',{style:need.length?'color:var(--stop);font-weight:700':'font-weight:700'},need.length?'You still need '+joined(need)+'.':'You have everything it checks for.'),
+      d.note&&h('p',{},d.note),d.note&&b.x!==1&&h('p',{className:'soft'},'Those notes are for one drink.'),h('p',{className:'soft'},'Mixing: '+MIX[d.mix][0]),
+      h('button',{className:'go wide',disabled:!link||full||many||bad||!m.items.length,onclick:()=>startPour(m)},!link?'Connect the shaker to pour':!m.items.length?'Nothing to pour':'Start pouring'),
+      h('p',{className:'soft'},'Empty shaker, lid off, on a flat surface. The motor stays off while you pour.'),
+      h('button',{className:'wide',disabled:!link||bad,onclick:()=>{run={kind:'pour',drink:m,step:-1,from:0,got:[],stage:firstStage(m),over:true,ok:true,text:'Ready to stir or mix'};go('run')}},'Skip to stirring or mixing'),
+      changed&&h('button',{className:'wide',onclick:()=>go('edit',{draft:{name:d.name+' 2',mix:d.mix,note:[d.note,...b.add.filter(a=>!a.ml).map(a=>'Add '+a.amt+' '+a.name.toLowerCase()+'.')].filter(Boolean).join(' '),items:d.items.filter((_,k)=>!b.off.has(k)).map(i=>({...i})).concat(b.add.filter(a=>a.ml).map(a=>({name:a.name,ml:Math.max(1,Math.round(a.ml/b.x))})))}})},'Save this as a new drink'),
+      h('button',{className:'wide',onclick:()=>go('edit',{id:d.id})},'Edit drink')].flat().filter(Boolean))};
+  fill();
   return[h('button',{onclick:()=>go('list')},cur()?cur().name:'All drinks'),pic(d,'stage'),h('h1',{},d.name),
     h('div',{className:'chips',role:'group','aria-label':'Put this drink in a list'},own.lists.map(l=>h('button',{'aria-pressed':String(inList(l,d)),onclick:()=>{toggle(l,d);draw()}},(inList(l,d)?'✓ ':'+ ')+l.name))),
-    h('ul',{className:'plates'},d.items.map((i,k)=>h('li',{className:'ing'},h('i',{},String(k+1)),h('span',{},i.name,(twoPours(d)&&late(i)||i.about)&&h('small',{},[twoPours(d)&&late(i)&&'Poured after mixing',i.about&&'Recipe gives no amount'].filter(Boolean).join('. '))),h('span',{},(i.about?'About ':'')+oz(i.ml)+' · '+i.ml+' ml'))),byHand(d)),
-    need&&h('p',{style:need.length?'color:var(--stop);font-weight:700':'font-weight:700'},need.length?'You still need '+joined(need)+'.':'You have everything it checks for.'),
-    d.note&&h('p',{},d.note),h('p',{className:'soft'},'Mixing: '+MIX[d.mix][0]),
-    h('button',{className:'go wide',disabled:!link,onclick:()=>startPour(d)},link?'Start pouring':'Connect the shaker to pour'),
-    h('p',{className:'soft'},'Empty shaker, lid off, on a flat surface. The motor stays off while you pour.'),
-    h('button',{className:'wide',disabled:!link,onclick:()=>{run={kind:'pour',drink:d,step:-1,from:0,got:[],stage:firstStage(d),over:true,ok:true,text:'Ready to stir or mix'};go('run')}},'Skip to stirring or mixing'),
-    h('button',{className:'wide',onclick:()=>go('edit',{id:d.id})},'Edit drink')]},
-run(){const mixer=(r,d)=>{const fizz=fizzIn(r),now=fizz?'slow':r.mix||(d.mix==='none'?'slow':d.mix),verb=now==='slow'?'Stir':'Mix';
-    return h('div',{},h('p',{},fizz?'This has something fizzy in it. Rest the lid on loosely so pressure can escape, and keep your hands clear. Slow stir only.':'Put the lid on first.'),
-      !fizz&&h('label',{style:'margin-bottom:10px'},'Speed',h('select',{onchange:e=>{r.mix=e.target.value;draw()}},['fast','medium','slow'].map(k=>h('option',{value:k,selected:k===now},MIX[k][0])))),
-      h('div',{className:'times'},(fizz?[5,10]:[5,10,15,30]).map(s=>h('button',{className:'go',disabled:!link,onclick:()=>startMix(d,s,now)},verb+' '+s+' s'))))};
+    h('div',{className:'count',role:'group','aria-label':'How many drinks'},chips,num),panel]},
+run(){const mixer=(r,d)=>{const fizz=fizzIn(r),plan=fizz||d.mix==='none'?'slow':d.mix,now=r.mix||plan,verb=now==='slow'?'Stir':'Mix';
+    return h('div',{},h('p',{},!fizz?'Put the lid on first.':'This has something fizzy in it. Rest the lid on loosely so pressure can escape, and keep your hands clear.'+(now==='slow'?'':' '+MIX[now][0]+' will make it foam, so start with 5 seconds.')),
+      h('p',{className:'soft',id:'speed'},'Speed. Suggested: '+MIX[plan][0]),
+      h('div',{className:'chips three',role:'group','aria-labelledby':'speed'},['slow','medium','fast'].map(k=>h('button',{'aria-pressed':String(k===now),onclick:()=>{r.mix=k;draw()}},MIX[k][0]))),
+      h('div',{className:'times'},[5,10,15,30].map(s=>h('button',{className:'go',disabled:!link,onclick:()=>startMix(d,s,now)},verb+' '+s+' s'))))};
   const r=run,d=r.drink,busy=!r.over,rest=joined(lates(d).map(i=>i.name)).toLowerCase(),mixed=r.kind==='mix';
   const more=()=>h('div',{},mixed?h('p',{},'Take the lid off, then pour the last part.'):h('p',{},'Mix this first, before the '+rest+' goes in.'));
   const pourRest=()=>h('button',{className:mixed||r.stage==='rest'?'go wide':'wide',disabled:!link,onclick:()=>startRest(d,r.got)},mixed||r.stage==='rest'?'Pour the '+rest:'Skip mixing and pour the '+rest);
-  return[pic(d,'stage small'),h('h1',{},d.name),h('div',{className:'msg',role:'status'},r.text),
-    r.kind==='pour'&&h('ul',{className:'plates'},d.items.map((i,k)=>h('li',{className:'ing'+(r.got[k]!=null?' done':busy&&k===r.from+r.step?' now':'')},h('i',{},r.got[k]!=null?'✓':String(k+1)),h('span',{},i.name),h('span',{},r.got[k]!=null?'Poured '+Math.round(r.got[k])+' of '+i.ml:i.ml+' ml'))),byHand(d)),
+  return[pic(d.src||d,'stage small'),h('h1',{},d.name+(d.x&&d.x!==1?' × '+d.x:'')),h('div',{className:'msg',role:'status'},r.text),
+    r.kind==='pour'&&h('ul',{className:'plates'},d.items.map((i,k)=>h('li',{className:'ing'+(r.got[k]!=null?' done':busy&&k===r.from+r.step?' now':'')},h('i',{},r.got[k]!=null?'✓':String(k+1)),h('span',{},i.name),h('span',{},r.got[k]!=null?'Poured '+Math.round(r.got[k])+' of '+i.ml:i.ml+' ml'))),laterRows(d),byHand(d.src||d,d.x||1,d.items.length)),
     r.kind==='mix'&&busy&&h('p',{className:'soft'},(fizzIn(r)?'Keep the lid loose, your hands clear':'Keep the lid on')+' and this screen open. The shaker’s power button also stops the motor.'),
     busy&&h('button',{className:'stop wide',disabled:!!r.stopping,onclick:()=>stop('Cancelled')},'Stop'),
     !busy&&r.ok&&r.stage==='still'&&more(),!busy&&r.ok&&r.stage==='still'&&mixed&&pourRest(),
     !busy&&r.ok&&mixer(r,d),
     !busy&&(r.ok&&r.stage==='still'&&!mixed||!r.ok&&r.stage==='rest'&&r.kind==='pour')&&pourRest(),
     !busy&&r.ok&&!link&&h('p',{className:'soft'},'Reconnect at the top to keep going. Your drink is still here.'),
+    !busy&&r.ok&&mixed&&d.later?.length>0&&h('p',{},'Still to add: '+joined(d.later.map(i=>oz(i.ml)+' '+i.name.toLowerCase()))+(d.x>1?', or '+joined(d.later.map(i=>oz(i.each)))+' in each drink':'')+'.'),
     !busy&&d.note&&h('p',{},d.note),
-    !busy&&h('button',{className:'wide',onclick:()=>{run=null;go('list')}},'Done')]},
+    !busy&&h('button',{className:'wide',onclick:()=>{run=null;batch=null;go('list')}},'Done')]},
 bar(){const t=h('textarea',{rows:3,placeholder:'White rum, bourbon, lime juice','aria-label':'Bottles to add'}),m=h('p',{role:'status'},view.msg||'');
   const have=shelf(),need=new Map();if(own.bar.length)drinks.forEach(d=>{const x=missing(d,have);if(x.length===1){const k=kind(x[0]).key,e=need.get(k)||{name:x[0],n:0};e.n++;if(x[0].length<e.name.length)e.name=x[0];need.set(k,e)}});
   const buy=[...need.values()].sort((a,b)=>b.n-a.n).slice(0,8),can=own.bar.length?drinks.filter(d=>!missing(d,have).length).length:0;
@@ -458,7 +501,7 @@ edit(){const old=drinks.find(x=>x.id===view.id),d=view.draft??=structuredClone(o
     if(!items.every(i=>i.ml>0))return err.textContent='Every ingredient needs an amount in ounces, such as 1.5.';
     const big=items.filter(i=>i.ml>BIG),sure=big.map(i=>i.name+i.ml).join();if(big.length&&view.sure!==sure){view.sure=sure;return err.textContent=big.map(i=>i.name+' is '+oz(i.ml)).join(', ')+'. That is a lot for one drink. Fix it, or tap Save again to keep it.'}
     if(total(n)>MAX_ML)return err.textContent='That is more than 20 oz, too much for the shaker.';
-    if(!keepOwn({...own,mine:own.mine.filter(x=>x.id!==n.id).concat(n)}))return err.textContent='This browser would not save the drink.';go('drink',{id:n.id})};
+    batch=null;if(!keepOwn({...own,mine:own.mine.filter(x=>x.id!==n.id).concat(n)}))return err.textContent='This browser would not save the drink.';go('drink',{id:n.id})};
   return[h('h1',{},old?'Edit drink':view.found?'Check this drink':'New drink'),view.found&&h('p',{className:'soft'},'Check the amounts and order before you save.'),h('label',{},'Name',h('input',{value:d.name,oninput:e=>d.name=e.target.value})),
     h('label',{},'Ingredients, in pouring order, with ounces. Fizzy ones always go in last.'),rows,
     d.items.length<MAX_ITEMS&&h('button',{className:'wide',onclick:()=>{d.items.push({name:'',ml:30});draw()}},'Add ingredient'),
