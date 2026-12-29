@@ -1,0 +1,427 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>My Shaker</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@700;800&family=Atkinson+Hyperlegible:wght@400;700&display=swap">
+<style>
+:root{color-scheme:light dark;--wall:#E3E5DB;--steel:#FBFBF7;--iron:#17191A;--iron2:#4B5152;--rule:#C6C9BD;--plate:#1F2224;--plateInk:#F3F4EE;--tag:#F3F4EE;--tagInk:#17191A;
+--p:#0E766E;--pInk:#fff;--soft:#D3EAE6;--text:#0B5F59;--lit:#3CC4B7;--stop:#A8221B;--glass:#4B5152;
+--display:"Big Shoulders Display","Avenir Next Condensed","Arial Narrow",Arial,sans-serif;--body:"Atkinson Hyperlegible",-apple-system,system-ui,sans-serif}
+@media(prefers-color-scheme:dark){:root{--wall:#111314;--steel:#1B1E1F;--iron:#ECEDE6;--iron2:#A7ACA5;--rule:#353B3C;--plate:#2B3032;--plateInk:#ECEDE6;--tag:#ECEDE6;--p:#35B8AB;--pInk:#03201D;--soft:#14312E;--text:#62D5C9;--stop:#FF9A90;--glass:#C9CEC6}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--wall);color:var(--iron);font:17px/1.4 var(--body);-webkit-text-size-adjust:100%}
+main{max-width:540px;margin:auto;padding:14px 16px calc(48px + env(safe-area-inset-bottom))}
+#bar{position:sticky;top:0;z-index:2;background:var(--p);color:var(--pInk);padding:calc(10px + env(safe-area-inset-top)) 16px 10px}
+#bar>div{max-width:508px;margin:auto;display:flex;gap:12px;align-items:center;justify-content:space-between}
+#status{font-size:15px;line-height:1.25}
+#bar button{flex:none;min-height:44px;padding:0 16px;border:1.5px solid currentColor;border-radius:999px;background:none;color:inherit;font-weight:700}
+h1{margin:12px 0 10px;font:800 40px/.95 var(--display);letter-spacing:.01em;text-transform:uppercase;text-wrap:balance;overflow-wrap:anywhere}
+h2{margin:22px 0 8px;font:800 24px/1 var(--display);letter-spacing:.02em;text-transform:uppercase}
+p{margin:10px 0}.soft{color:var(--iron2);font-size:15px}
+button,input,select,textarea{font:inherit;color:inherit}
+button{min-height:48px;padding:8px 16px;border-radius:12px;border:1px solid var(--rule);background:var(--steel);font-weight:700;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+button:active{background:var(--soft)}button:disabled{opacity:.5;cursor:default}
+:focus-visible{outline:3px solid var(--text);outline-offset:2px}
+.go{background:var(--p);color:var(--pInk);border-color:var(--p);font:800 24px/1.05 var(--display);letter-spacing:.04em;text-transform:uppercase;min-height:60px;border-radius:14px}.go:active{background:var(--p)}
+.times .go{min-height:56px;font-size:22px}
+.stop{color:var(--stop);border:1.5px solid var(--stop)}
+.wide{width:100%;margin-top:10px}.row{display:flex;gap:10px;align-items:center}.row>*{flex:1;min-width:0}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}.chips button{min-height:44px;padding:0 14px;border:1.5px solid var(--p);border-radius:999px;background:none;color:var(--text);font-size:15px}.chips button[aria-pressed=true]{background:var(--p);color:var(--pInk)}
+.list{list-style:none;margin:10px 0;padding:0;display:grid;gap:8px}
+.list button{width:100%;text-align:left}
+.list b,.name{display:block;font:700 23px/1.05 var(--display);letter-spacing:.02em;text-transform:uppercase;overflow-wrap:anywhere}
+.list small{display:block;margin-top:3px;color:var(--iron2);font-size:15px;font-weight:400}.list small.need{color:var(--stop)}
+.drink{display:grid;grid-template-columns:62px minmax(0,1fr);align-items:center;gap:12px;min-height:84px;padding:8px 12px 8px 8px;border-radius:14px}
+.pic{display:block;overflow:hidden;border-radius:9px;background:var(--soft);background:color-mix(in srgb,var(--c) 24%,var(--steel))}
+.pic svg{display:block;width:100%;height:100%}.drink .pic{width:62px;height:68px}.stage{height:224px;border-radius:14px;margin-top:12px}.stage.small{height:150px}
+.plates{list-style:none;display:grid;gap:3px;margin:12px 0;padding:0}
+.ing{display:grid;grid-template-columns:30px minmax(0,1fr) auto;align-items:center;gap:10px;min-height:44px;padding:5px 12px 5px 7px;border-radius:5px;background:var(--plate);color:var(--plateInk);font-variant-numeric:tabular-nums}
+.ing i{display:grid;place-items:center;width:30px;height:28px;border-radius:3px;background:var(--tag);color:var(--tagInk);font:800 18px/1 var(--display)}
+.ing span:last-child{white-space:nowrap}.ing.now{box-shadow:inset 0 0 0 3px var(--lit);font-weight:700}.ing.done i{background:var(--lit)}
+.shelf{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:4px 6px 4px 14px;border:1px solid var(--rule);border-radius:12px;background:var(--steel)}.list .shelf button{width:48px;padding:0;text-align:center;border:0;background:none}
+input,select,textarea{width:100%;min-height:48px;padding:10px 12px;border:1px solid var(--rule);border-radius:12px;background:var(--steel)}
+label{display:block;margin-top:14px;font-size:15px;color:var(--iron2)}label>*{margin-top:4px;color:var(--iron);font-size:17px}
+.edit{display:grid;grid-template-columns:1fr 84px 48px;gap:8px;margin-top:8px}.edit button{padding:0}
+.times{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.msg{background:var(--p);color:var(--pInk);border-radius:14px;padding:16px;font:800 28px/1.05 var(--display);letter-spacing:.02em;margin:12px 0}
+#log{white-space:pre-wrap;overflow-wrap:anywhere;font:13px/1.5 ui-monospace,monospace;max-height:220px;overflow:auto}
+</style></head><body>
+<div id="bar"><div><span id="status" role="status">Not connected</span><button id="connect">Connect</button></div></div>
+<main id="app"></main>
+<script>
+'use strict';
+/* Shaker commands: see shaker-pro-protocol.md. 206 = pour with motor off, 202 = cancel and stop.
+   The motor starts at once with 204/205/200, so pouring and mixing are kept apart on purpose. */
+const NUS='6e400001-b5a3-f393-e0a9-e50e24dcca9e',TX='6e400002-b5a3-f393-e0a9-e50e24dcca9e',RX='6e400003-b5a3-f393-e0a9-e50e24dcca9e';
+const MIX={none:['Off, but I can stir at the end'],slow:['Slow stir','204'],medium:['Medium','205'],fast:['Fast','200']};
+const OZ=30,MAX_ITEMS=14,MAX_ML=600,BIG=180;
+const frame=(code,list)=>[code,...list,...Array(14).fill(0)].slice(0,15).join(',');
+const START=[
+ ['Margarita','fast','Salt the rim. Serve over ice.',['Blanco tequila',60,'Orange liqueur',30,'Lime juice',30]],
+ ['Daiquiri','fast','Serve up.',['White rum',60,'Lime juice',30,'Simple syrup',23]],
+ ['Whiskey sour','fast','Serve over ice.',['Bourbon',60,'Lemon juice',23,'Simple syrup',23]],
+ ['Gimlet','fast','Serve up.',['Gin',60,'Lime juice',23,'Simple syrup',23]],
+ ['Cosmopolitan','fast','Serve up.',['Citrus vodka',45,'Orange liqueur',15,'Lime juice',15,'Cranberry juice',30]],
+ ['Sidecar','fast','Serve up.',['Cognac',60,'Orange liqueur',30,'Lemon juice',23]],
+ ['Espresso martini','fast','Let the espresso cool first.',['Vodka',45,'Coffee liqueur',30,'Espresso',30,'Simple syrup',15]],
+ ['Gin and tonic','none','Pour over ice in a tall glass. Top with 4 oz tonic water in the glass, never in the shaker. Stir gently.',['Gin',60,'Fresh lime juice',15]],
+ ['Negroni','none','Stir with ice. Serve over ice with orange peel.',['Gin',30,'Campari',30,'Sweet vermouth',30]],
+ ['Manhattan','none','Add 2 dashes of bitters and stir with ice.',['Rye whiskey',60,'Sweet vermouth',30]],
+ ['Cranberry lime cooler','fast','No alcohol. Top with soda water in the glass.',['Cranberry juice',90,'Lime juice',15,'Simple syrup',15]]
+].map(([name,mix,note,l],i)=>({id:'s-'+name.toLowerCase().replace(/[^a-z0-9]/g,''),name,mix,note,items:l.filter((_,k)=>k%2===0).map((n,k)=>({name:n,ml:l[k*2+1]}))}));
+/* Built-in drinks come from START and drinks.json. The phone stores only what was added, changed or removed,
+   so a newer drinks.json never overwrites someone's own drinks. */
+const KEY='my-shaker-v2';
+let base=START,own=load(),drinks=merge(),device=null,link=null,wanted=false,run=null,view={name:'list'},find='',show='all',list='',lines=[];
+const app=document.getElementById('app'),$=id=>document.getElementById(id);
+function valid(d){return d&&typeof d.name==='string'&&d.name.trim()&&Object.hasOwn(MIX,d.mix)&&Array.isArray(d.items)&&d.items.length>0&&d.items.length<=MAX_ITEMS&&d.items.every(i=>i&&typeof i.name==='string'&&Number.isInteger(i.ml)&&i.ml>0)&&total(d)<=MAX_ML}
+function total(d){return d.items.reduce((a,i)=>a+i.ml,0)}
+function LISTS(){return[['fav','Favorites'],['party','Party drinks'],['slow','Slow drinks']].map(([id,name])=>({id,name,ids:[]}))}
+function cleanLists(a){return Array.isArray(a)?a.filter(l=>l&&typeof l.id==='string'&&typeof l.name==='string'&&Array.isArray(l.ids)).map(l=>({id:l.id,name:l.name.slice(0,40),ids:l.ids.map(String)})):LISTS()}
+function load(){try{const a=JSON.parse(localStorage.getItem(KEY));if(a&&Array.isArray(a.mine)&&Array.isArray(a.gone))return{mine:a.mine.filter(valid),gone:a.gone.map(String),bar:Array.isArray(a.bar)?a.bar.filter(x=>typeof x==='string'&&x.trim()):[],lists:cleanLists(a.lists)}}catch{}return{mine:[],gone:[],bar:[],lists:LISTS()}}
+function merge(){const m=new Map(own.mine.map(d=>[d.id,d])),gone=new Set(own.gone),all=base.filter(d=>!gone.has(d.id)&&!m.has(d.id)).concat(own.mine);return all.sort((a,b)=>a.name.localeCompare(b.name))}
+function keepOwn(next){try{localStorage.setItem(KEY,JSON.stringify(next))}catch{return false}own=next;drinks=merge();return true}
+const same=t=>t.toLowerCase().replace(/^the /,'').replace(/[^a-z0-9]/g,'')||t.trim().toLowerCase();
+async function library(){try{const a=await(await fetch('drinks.json')).json();const l=a.map((d,i)=>({...d,id:'l-'+(d.id??same(String(d.name))),note:String(d.note||'')})).filter(valid),have=new Set(START.map(d=>same(d.name))),ids=new Set();
+  base=START.concat(l.filter(d=>!have.has(same(d.name))&&!ids.has(d.id)&&ids.add(d.id)));drinks=merge();if(view.name==='list'&&document.activeElement?.type!=='search')draw()}catch(e){note('Drinks list not loaded: '+e.message)}}
+const ozs=ml=>{const q=Math.round(ml/OZ*4)/4;return q&&Math.abs(q*OZ-ml)<=1?q:Math.round(ml/OZ*100)/100},oz=ml=>ozs(ml)+' oz';
+function h(tag,props={},...kids){const e=document.createElement(tag);for(const[k,v]of Object.entries(props))k in e?e[k]=v:e.setAttribute(k,v);e.append(...kids.flat().filter(x=>x!=null&&x!==false));return e}
+const go=(name,extra={})=>{view={name,...extra};draw();scrollTo(0,0)};
+const note=m=>{lines.push(new Date().toLocaleTimeString()+'  '+m);if(lines.length>400)lines.shift();const l=$('log');if(l)l.textContent=lines.join('\n')};
+
+/* ---- shaker link ---- */
+function status(t){$('status').textContent=t;$('connect').textContent=link?'Disconnect':device?'Reconnect':'Connect';$('connect').disabled=wanted}
+async function connect(){
+  if(link){await cancelRun('Disconnected');const l=link;try{l?.close()}catch{}if(link===l)lost();return}
+  if(!navigator.bluetooth){status('Open this page in Bluefy to connect');return}
+  wanted=true;
+  try{
+    const known=device;
+    if(!known){status('Choose your shaker');
+      device=await navigator.bluetooth.requestDevice({filters:['BARSYS','Barsys'].map(namePrefix=>({namePrefix})),optionalServices:[NUS]});
+      device.addEventListener('gattserverdisconnected',lost)}
+    status('Connecting…');await open(device);
+  }catch(e){wanted=false;link=null;note(e.name+': '+e.message);device=null;
+    status(e.name==='NotFoundError'?'No shaker chosen':'Could not connect. Is the shaker on, and the Barsys app closed?')}
+  draw();
+}
+const incoming=e=>new TextDecoder().decode(e.target.value).split(/[\r\n]+/).forEach(hear);
+let heardAt=0;
+const within=(p,ms)=>Promise.race([p,new Promise((_,no)=>setTimeout(()=>no(Error('The shaker did not answer in time')),ms))]);
+async function open(d){
+  try{
+    const s=await within((async()=>(await d.gatt.connect()).getPrimaryService(NUS))(),12000),rx=await within(s.getCharacteristic(RX),5000),tx=await within(s.getCharacteristic(TX),5000);
+    /* Bluefy ignores the oncharacteristicvaluechanged property, so this must stay an event listener. */
+    try{rx.removeEventListener('characteristicvaluechanged',incoming)}catch{}
+    rx.addEventListener('characteristicvaluechanged',incoming);
+    await within(rx.startNotifications(),5000);
+    link={send:t=>{const b=new TextEncoder().encode(t);return tx.writeValueWithResponse?tx.writeValueWithResponse(b):tx.writeValue(b)},close:()=>d.gatt.disconnect()};
+    /* Never offer the motor unless replies really arrive: ask for device info, then try a reset. */
+    let ok=false;for(const q of ['251','202']){const n=heardAt;send(q).catch(()=>{});for(let i=0;i<25&&heardAt===n;i++)await new Promise(f=>setTimeout(f,100));if(heardAt!==n){ok=true;break}}
+    if(!ok)throw Error('Connected, but no replies came back');
+    wanted=false;status('Shaker connected');
+  }catch(e){link=null;try{d.gatt.disconnect()}catch{}throw e}
+}
+/* Phones can drop the link while another app is in front, sometimes without telling the page. */
+document.addEventListener('visibilitychange',()=>{if(document.hidden||wanted||!device)return;
+  if(link&&!link.demo&&device.gatt.connected===false)lost();
+  if(!link)connect()});
+function lost(){link=null;wanted=false;status('Shaker disconnected');
+  if(run&&!run.over)finish(run.kind==='mix'?'Connection lost. If the motor is running, use the shaker’s power button.':'Connection lost. The drink was not finished.');draw()}
+function demo(){let t=[],later=(ms,m)=>t.push(setTimeout(()=>hear(m),ms));
+  link={demo:true,close(){t.forEach(clearTimeout);lost()},async send(c){const f=c.split(',').map(Number);
+    if(f[0]===202){t.forEach(clearTimeout);t=[];later(80,'202,401');later(120,'222,224,'+Array(14).fill('0.00')+',d');later(160,'200,401');return}
+    later(100,'217,401');const list=f.slice(1).filter(Boolean);later(300,'218,0,405');if(f[0]!==206)return;
+    list.forEach((ml,i)=>{const at=1200*(i+1);later(at,'231,'+(ml+.4).toFixed(2));later(at+20,`218,${i},401`);if(i<list.length-1)later(at+40,`218,${i+1},405`)});
+    const end=1200*list.length+400;later(end,'218,401');later(end+60,'222,209,'+list.map(m=>(m+.4).toFixed(2))+',d');later(end+90,'200,401')}};
+  device=null;status('Practice mode, no shaker');draw()}
+let chain=Promise.resolve();
+function send(t){const l=link;const p=chain.then(async()=>{if(!l||l!==link)throw Error('Not connected');note('SENT '+t);await l.send(t)});chain=p.catch(e=>note('Send failed: '+e.message));return p}
+
+/* ---- pictures ---- */
+/* Every drink is drawn from its own recipe: glass and garnish from the notes, colour from what goes in it. */
+const TINT=[[/blue cura/,'#1f86d6',5],[/violette|lavender|yvette|butterfly/,'#8a74c9',4],[/midori|melon liqueur|lime green/,'#5fc04a',4],[/green chartreuse|menthe|mint syrup/,'#8fbf5a',2.5],
+ [/campari|cappelletti|grenadine|gran classico/,'#d0252b',3.5],[/aperol/,'#ee6a2c',3],[/tomato|clamato/,'#c4321d',3],[/red wine|port|sloe|cassis|dubonnet|cherry|blackberry|blackcurrant|beet|kokum/,'#7e1a35',3.5],[/cranberry|pomegranate|raspberry|strawberry|rooh|watermelon|hibiscus/,'#d43a52',3],[/ros[eé]|rose/,'#eca3a0',2],
+ [/sweet vermouth|punt e mes/,'#9a3a20',2.2],[/espresso|coffee|kahl|cold brew|fernet|black balsam|j.germeister/,'#3b2014',5],[/amaro|cynar|averna|allspice|walnut|sambuca, black/,'#6b3318',2.5],
+ [/irish cream|rum cream|advocaat|amarula/,'#d9b995',4],[/cream|milk|coconut (milk|cream)|half and half|orgeat|calpis|egg/,'#f6eedd',3.5],[/cacao/,'#8a5636',1.5],
+ [/carrot/,'#ef7a1c',3],[/passion ?fruit|mango|papaya|peach|apricot/,'#f2a22e',2.5],[/orange juice|tangerine/,'#f6a11f',2.5],[/pineapple|banana/,'#f4d25a',2],[/grapefruit|guava|pamplemousse/,'#f2977c',2],
+ [/bourbon|rye|whisk|scotch|cognac|brandy|dark rum|aged rum|jamaican|demerara|reposado|southern comfort|drambuie|amaretto|b.n.dictine|maple|sherry|spiced rum/,'#c9762b',1.6],[/honey|galliano|yellow chartreuse|strega|suze|licor 43|falernum|ginger/,'#e8b73f',1.4],
+ [/lime/,'#d3e08a',1],[/lemon|yuzu|sour mix/,'#f3e27c',1],[/apple juice|cider/,'#dba53c',1.5],[/tea/,'#a7602a',2]];
+const GLASS={ // outline, drink inside it, rim [left,right,y], ice positions
+ coupe:['M17 22Q20 54 50 55Q80 54 83 22M50 55V96M33 98H67','M19.5 32Q25 53 50 53Q75 53 80.5 32Z',[17,83,22]],
+ martini:['M14 20L50 60L86 20M50 60V96M33 98H67','M24 31.500L50 58L76 31.500Z',[14,86,20]],
+ rocks:['M22 36L27 98H73L78 36','M24.5 52L28.2 96H71.800L75.5 52Z',[22,78,36],[[33,56],[52,60],[40,76]]],
+ highball:['M31 12L34 99H66L69 12','M32.3 26L34.8 97H65.200L67.7 26Z',[31,69,12],[[37,30],[47,46],[38,64]]],
+ flute:['M38 10Q35 52 50 60Q65 52 62 10M50 60V96M35 98H65','M38 22Q38 51 50 57.500Q62 51 62 22Z',[38,62,10]],
+ wine:['M29 12Q20 58 50 62Q80 58 71 12M50 62V96M33 98H67','M26.5 34Q26 58 50 60Q74 58 73.5 34Z',[29,71,12]],
+ hurricane:['M32 10Q29 30 38 46Q27 66 38 84H62Q73 66 62 46Q71 30 68 10M50 84V96M35 98H65','M32.5 22Q33 34 40 46Q30 66 39.5 82H60.500Q70 66 60 46Q67 34 67.5 22Z',[32,68,10],[[40,24],[44,62]]],
+ mug:['M24 30V96H68V30M68 42Q86 42 86 60Q86 78 68 78','M26 44V94H66V44Z',[24,68,30]],
+ shot:['M34 44L38 98H62L66 44','M35.5 54L39.5 95H60.500L64.5 54Z',[34,66,44]]};
+const rgb=c=>[1,3,5].map(i=>parseInt(c.slice(i,i+2),16));
+function look(d){const n=(d.note||'').toLowerCase(),t=n+' '+d.name.toLowerCase(),sum=[0,0,0];let w=0,milky=false;
+  const parts=d.items.map(i=>[i.name.toLowerCase(),i.ml]);if(/top with[^.]*(cola|coke)/.test(n))parts.push(['tea',90]);if(/top with[^.]*(champagne|prosecco|cava|sparkling wine|beer)/.test(n))parts.push(['honey',45]);
+  for(const[name,ml]of parts){const m=TINT.find(x=>x[0].test(name)),c=m?m[1]:'#eef1e6',k=ml*(m?m[2]:.35);if(m&&/#f6eedd|#d9b995/.test(c))milky=true;rgb(c).forEach((v,i)=>sum[i]+=v*k);w+=k}
+  const c='#'+sum.map(v=>Math.round(v/w).toString(16).padStart(2,'0')).join(''),fizz=hasFizz(d)||/top (up )?with|soda water|tonic|ginger beer|champagne|prosecco/.test(n),ml=total(d);
+  const g=/shot glass/.test(t)?'shot':/\bmugs?\b|mule|toddy|irish coffee/.test(t)?'mug':/flute|champagne glass/.test(t)?'flute':/hurricane|tiki|zombie|colada/.test(t)?'hurricane':/highball|collins|tall glass|\bpint|sling|fizz\b/.test(t)?'highball':/rocks|old[- ]fashioned|lowball|tumbler|julep|snifter|over ice|fresh ice/.test(t)?'rocks':/wine glass|goblet|copa|spritz/.test(t)?'wine':/coupe|nick (&|and) nora/.test(t)?'coupe':/martini|cocktail glass|cosmo/.test(t)?'martini':fizz||ml>170?'highball':'coupe';
+  const gar=(/garnish[^.]*\.?[^.]*\./.exec(n)||[''])[0]+' '+(/(wedge|wheel|twist|peel|slice|sprig|cherry|olive)/.test(n)?n:'');
+  const f=/salt (the )?rim|rim [^.]*salt|salted rim|sugar rim|rim [^.]*sugar/.test(n);
+  const top=/coffee beans/.test(n)||d.name.toLowerCase().includes('espresso martini')?'beans':/olive/.test(gar)?'olive':/cherr/.test(gar)?'cherry':/mint/.test(gar)?'mint':/pineapple/.test(gar)?'pine':/cucumber/.test(gar)?'cuke':/nutmeg|cinnamon/.test(gar)?'spice':/lime/.test(gar)?'lime':/grapefruit/.test(gar)?'grapefruit':/orange/.test(gar)?'orange':/lemon/.test(gar)?'lemon':/twist|peel/.test(gar)?'lemon':'';
+  return{c,g,fizz,milky,rim:f,top,twist:/twist|peel|zest/.test(gar)&&!/wheel|wedge|slice/.test(gar)}}
+const FRUIT={lime:['#6aa53b','#dcecb0'],lemon:['#e9bf24','#fbf0a6'],orange:['#e8811f','#fccb83'],grapefruit:['#ea9a4e','#f6a596'],cuke:['#4b8b3b','#dff0cf']};
+function garnish(k,G){const[l,rr,y]=G[2],x=rr-3;
+  if(FRUIT[k.top]){const[a,b]=FRUIT[k.top];if(k.twist)return`<path d="M${x-14} ${y+2}q9 -14 15 -4t13 -3q3 8 -4 12" fill="none" stroke="${a}" stroke-width="4.5" stroke-linecap="round"/>`;
+    return`<g><circle cx="${x}" cy="${y}" r="12" fill="${b}" stroke="${a}" stroke-width="3"/><path d="M${x-8} ${y}h16M${x-4} ${y-7}l8 14M${x+4} ${y-7}l-8 14" stroke="${a}" stroke-width="1.2" opacity=".7"/></g>`}
+  const s=G[1].match(/[\d.]+/g).map(Number)[1];
+  return{cherry:`<path d="M46 ${s+6}Q50 ${s-12} 60 ${s-17}" fill="none" stroke="#5a3a22" stroke-width="1.8"/><circle cx="46" cy="${s+8}" r="6" fill="#9c1226"/><circle cx="44" cy="${s+6}" r="1.5" fill="#fff" opacity=".7"/>`,
+   olive:`<path d="M36 ${s+13}L70 ${y-9}" stroke="#a98a5b" stroke-width="2" stroke-linecap="round"/><ellipse cx="47" cy="${s+4}" rx="7" ry="5.5" fill="#7d8f34"/><circle cx="50" cy="${s+2}" r="1.8" fill="#c4321d"/>`,
+   mint:`<g fill="#3f8f4a" stroke="#2c6b36" stroke-width=".800"><ellipse cx="${x-12}" cy="${y-5}" rx="5" ry="9" transform="rotate(-28 ${x-12} ${y-5})"/><ellipse cx="${x-4}" cy="${y-8}" rx="5" ry="10"/><ellipse cx="${x+4}" cy="${y-4}" rx="5" ry="9" transform="rotate(32 ${x+4} ${y-4})"/></g>`,
+   pine:`<path d="M${x-10} ${y+8}L${x-2} ${y-12}L${x+11} ${y+4}Z" fill="#f4cf4b" stroke="#b98a1e" stroke-width="2" stroke-linejoin="round"/>`,
+   beans:[-8,0,8].map((q,i)=>`<ellipse cx="${50+q}" cy="${s+(i%2?3:6)}" rx="3.4" ry="2.3" fill="#2a150c" stroke="#a77b55" stroke-width=".700"/>`).join(''),
+   spice:[-10,-4,3,9,0].map((q,i)=>`<circle cx="${50+q}" cy="${s+2+i%3*1.8}" r="1.2" fill="#7a4a22"/>`).join('')}[k.top]||''}
+const drawn=new Map();
+function svg(d){const key=JSON.stringify([d.name,d.note,d.items]);if(drawn.has(key))return drawn.get(key);const k=look(d),G=GLASS[k.g],s=G[1].match(/[\d.]+/g).map(Number)[1];
+  const top=/^M([\d.]+) [\d.]+/.exec(G[1])[1],x2=k.g==='mug'?66:100-top;
+  const v={c:k.c,svg:`<svg viewBox="0 -9 100 116" aria-hidden="true"><path d="${G[1]}" fill="${k.c}" stroke="${k.c}" stroke-width="1" opacity="${k.milky?1:.92}"/><path d="M${+top+1} ${s+.8}H${x2-1}" stroke="#fff" stroke-width="1.8" opacity=".55"/>`+
+    (G[3]&&k.g!=='mug'?G[3].map(([x,y])=>`<rect x="${x}" y="${y}" width="15" height="14" rx="3" fill="#fff" opacity=".34" transform="rotate(${x%2?9:-10} ${x+7} ${y+7})"/>`).join(''):'')+
+    (k.fizz?[[44,.75],[52,.5],[57,.8],[48,.3],[55,.2]].map(([x,q])=>`<circle cx="${x}" cy="${(s+5+q*(k.g==='highball'?62:k.g==='rocks'?36:18)).toFixed(1)}" r="1.7" fill="#fff" opacity=".8"/>`).join(''):'')+
+    `<path d="${G[0]}" fill="none" stroke="var(--glass)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>`+(k.rim?`<path d="M${G[2][0]} ${G[2][2]}H${G[2][1]}" stroke="#fff" stroke-width="4.5" stroke-dasharray="2.5 1.5"/>`:'')+garnish(k,G)+'</svg>'};
+  drawn.set(key,v);return v}
+/* svg() is built only from the fixed shapes and colours above, never from recipe text. */
+function pic(d,cls=''){const v=svg(d),e=h('span',{className:'pic '+cls});e.style.setProperty('--c',v.c);e.innerHTML=v.svg;return e}
+
+/* ---- lists ---- */
+const inList=(l,d)=>l.ids.includes(d.id);
+function toggle(l,d){return keepOwn({...own,lists:own.lists.map(x=>x.id!==l.id?x:{...x,ids:inList(x,d)?x.ids.filter(i=>i!==d.id):x.ids.concat(d.id)})})}
+function newList(name){name=name.trim().slice(0,40);if(!name)return'Give the list a name.';if(own.lists.some(l=>l.name.toLowerCase()===name.toLowerCase()))return'You already have that list.';return keepOwn({...own,lists:own.lists.concat({id:'n'+Date.now(),name,ids:[]})})?'':'This browser would not save the list.'}
+
+/* ---- my bar ---- */
+/* Different names for the same bottle share a key. First match wins, so specific entries come first. */
+const KINDS=[
+ [/gin liqueur/,'gin liqueur'],[/peanut butter whisk/,'peanut butter whiskey'],[/honey (whisk|liqueur)/,'honey liqueur'],
+ [/blue cura/,'blue curacao'],[/cointreau|triple sec|grand marnier|orange liqueur|cura[cç]ao/,'orange liqueur'],
+ [/kahl|tia maria|coffee liqueur/,'coffee liqueur'],[/bailey|irish cream/,'irish cream'],[/amaretto|disaronno/,'amaretto'],
+ [/sweet vermouth|red vermouth|vermouth rosso|rosso vermouth/,'sweet vermouth'],[/dry vermouth|french vermouth/,'dry vermouth'],
+ [/(coconut|malibu).*rum|^malibu$|rum.*coconut/,'coconut rum','rum'],[/spiced.*rum|rum.*spiced|captain morgan/,'spiced rum','rum'],
+ /* A flavoured spirit is its own bottle, never a stand-in for the plain one. */
+ [/^(?=.*\b(vodka|rum|whisk(e)?y|brandy|gin|tequila)\b)(?=.*(caramel|pear|plum|cherry|apricot|peach|pineapple|berry|cinnamon|sage|apple|vanilla|citr|orange|lemon|lime|honey|coffee|banana|mango|cream|infused|flavou?red|overproof))/,null],
+ [/(white|light|silver).*rum|rum.*(white|light|silver)/,'white rum','rum'],
+ [/(dark|black|aged|gold|demerara|jamaica\w*).*rum|rum.*(dark|black|aged|gold)/,'dark rum','rum'],[/\brum\b/,'rum','rum'],
+ [/bourbon/,'bourbon','whiskey'],[/\brye\b/,'rye','whiskey'],[/scotch/,'scotch','whiskey'],[/irish whisk|jameson/,'irish whiskey','whiskey'],[/whisk(e)?y/,'whiskey','whiskey'],
+ [/mezcal/,'mezcal'],[/tequila/,'tequila'],[/(citr\w*|lemon|lime|vanilla|orange|raspberry|peach|coffee|strawberry|cranberry|flavou?red).*vodka|vodka.*(citr|lemon|vanilla)/,null],[/vodka/,'vodka'],
+ [/st ?germain|elderflower liqueur/,'elderflower liqueur'],[/chambord|raspberry liqueur/,'raspberry liqueur'],[/passoa|passion ?fruit liqueur/,'passion fruit liqueur'],[/sloe gin/,'sloe gin'],[/\bgin\b|bombay sapphire|tanqueray/,'gin'],[/cognac|brandy(?! liqueur)/,null],
+ [/(simple|sugar|cane|gomme|bar) syrup|syrup de gomme/,'simple syrup'],[/(cream|milk) of coconut/,'cream of coconut'],
+ [/^(fresh(ly)?( squeezed)? )?lime( juice)?$/,'lime juice'],[/^(fresh(ly)?( squeezed)? )?lemon( juice)?$/,'lemon juice'],[/^(fresh(ly)?( squeezed)? )?orange juice$/,'orange juice'],
+ [/(heavy|double|whipping|light|single) cream|^cream$/,'cream'],[/espresso|^(black |strong |fresh |cold brew )*coffee$/,'coffee'],[/egg white/,'egg white']];
+const plain=t=>t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9 ]/g,' ').replace(/\b(fresh|freshly|squeezed|premium|chilled)\b/g,' ').replace(/\s+/g,' ').trim();
+const kinds=new Map();
+function kind(name){let k=kinds.get(name);if(k)return k;const t=plain(name);const m=KINDS.find(x=>x[0].test(t));
+  k=m&&m[1]?{key:m[1],family:m[2]||null}:/cognac|brandy/.test(t)&&!/liqueur|apricot|cherry|peach|apple|pear|plum|berry/.test(t)?{key:'brandy',family:null}:{key:t.split(' ').map(w=>w.replace(/([^s])s$/,'$1')).sort().join(' '),family:null};kinds.set(name,k);return k}
+/* A recipe that just says "rum" or "whiskey" is happy with any of them; "white rum" needs white rum. */
+function shelf(){const have=new Set();own.bar.forEach(b=>{const k=kind(b);have.add(k.key);if(k.family)have.add(k.family)});return have}
+const missing=(d,have)=>[...new Map(d.items.filter(i=>!have.has(kind(i.name).key)).map(i=>[kind(i.name).key,i.name])).values()];
+const joined=a=>a.length<2?a.join(''):a.slice(0,-1).join(', ')+' and '+a.at(-1);
+
+/* ---- reading recipes ---- */
+const FR={'½':'1/2','¼':'1/4','¾':'3/4','⅓':'1/3','⅔':'2/3','⅛':'1/8','⅜':'3/8','⅝':'5/8','⅞':'7/8','⅙':'1/6','⅕':'1/5'};
+const UNITS=[['fl\\.? ?oz\\.?|fluid ounces?|ounces?|oz\\.?',30],['millilit(?:er|re)s?|mls?\\.?',1],['centilit(?:er|re)s?|cls?\\.?',10],['tablespoons?|tbsps?\\.?|tbls?p?s?\\.?|tblsps?\\.?',15],['teaspoons?|tsps?\\.?',5],['bar ?spoons?|spoons?',5],['cups?',240],['shots?|jiggers?',45],['parts?',30]];
+const NUM='\\d+(?:[.,]\\d+)?(?:\\s*/\\s*\\d+)?(?:\\s+\\d+\\s*/\\s*\\d+)?',UNIT=UNITS.map(u=>u[0]).join('|');
+const AMOUNT=new RegExp('('+NUM+')(?:\\s*(?:-|–|to)\\s*'+NUM+')?\\s*('+UNIT+')(?![a-z])','i');
+const hasFizz=d=>d.items.some(i=>FIZZ.test(i.name)&&!/syrup|liqueur/i.test(i.name));
+const FIZZ=/soda water|club soda|soda$|sparkling|seltzer|tonic water|^tonic$|ginger (beer|ale)|\bcola\b|\bcoke\b|champagne|prosecco|\bcava\b|sprite|7.?up|lemonade.*fizzy|\bbeer\b|lager|carbonated/i;
+const number=t=>t.trim().replace(/\s*\/\s*/g,'/').split(/\s+/).reduce((a,x)=>{const[n,d]=x.replace(',','.').split('/');return a+(d?n/d:+n)},0);
+const tidy=t=>t.replace(/[½¼¾⅓⅔⅛⅜⅝⅞⅙⅕]/g,c=>' '+FR[c]+' ').replace(/\u2044/g,'/').replace(/\[([^\]]*)\]\([^)]*\)/g,'$1').replace(/[*_`#|]+/g,' ').replace(/[ \t\u00a0]+/g,' ').trim();
+function amount(t){const m=AMOUNT.exec(t);if(!m)return null;const u=UNITS.find(x=>new RegExp('^(?:'+x[0]+')$','i').test(m[2])),ml=Math.round(number(m[1])*u[1]);return ml>0&&ml<=MAX_ML?{ml,before:t.slice(0,m.index),after:t.slice(m.index+m[0].length)}:null}
+const label=t=>{t=t.replace(/\([^)]*\)/g,' ').replace(/^[\s:–—,.-]+|^\s*of\s+/gi,'').split(/,|;| or | \u2013 | - /)[0].replace(/[\s:–—,.-]+$/,'').replace(/\s+/g,' ').trim();return t?t[0].toUpperCase()+t.slice(1):''};
+/* One ingredient -> something to pour, or a note for things the scale is no use for. */
+function sort(name,measure,out){
+  if(!name||/^(crushed |cubed |cracked )?ice( cubes?)?$/i.test(name))return;
+  const a=amount(measure),j=/juice of (?:about )?([\d\s./]+)/i.exec(measure);
+  if(FIZZ.test(name)&&!/syrup|liqueur/i.test(name)){out.notes.push('Top with '+(a?oz(a.ml)+' ':'')+name.toLowerCase()+' in the glass.');return}
+  let ml=a?.ml;
+  if(!a&&j&&/lime|lemon|orange|grapefruit/i.test(name)){ml=Math.round(number(j[1])*(/lime/i.test(name)?30:/lemon/i.test(name)?45:/orange/i.test(name)?75:180));name=/juice/i.test(name)?name:name+' juice';out.notes.push(name+' amount is an estimate.')}
+  if(!ml||ml<5){const w=(measure.trim()+' '+name).trim();out.notes.push(/garnish/i.test(measure)?'Garnish with '+name.toLowerCase()+'.':'Also: '+w+'.');return}
+  if(!out.items.some(i=>i.name.toLowerCase()===name.toLowerCase()&&i.ml===ml))out.items.push({name:name.slice(0,60),ml})}
+function blend(text){return /\bstir/i.test(text)&&!/\bshak|\bblend/i.test(text)?'none':'fast'}
+function draft(name,out,text){const seen=[...new Set(out.notes)];return{name:name.slice(0,60),mix:blend(text),note:seen.join(' ').slice(0,500),items:out.items.slice(0,MAX_ITEMS)}}
+function line(raw,out){
+  let t=tidy(raw).replace(/^(?:[-•·▢☐□✓+]|\d+[.)](?=\s))\s*/,'').trim();if(!t||t.length>140)return false;
+  const g=/^garnish(?:es)?\s*[:–-]?\s*(.+)/i.exec(t);if(g){out.notes.push('Garnish: '+g[1].replace(/\.$/,'')+'.');return true}
+  const top=/^top (?:up )?(?:with|off with)\s+(.+)/i.exec(t);if(top){out.notes.push('Top with '+top[1].replace(/\.$/,'')+' in the glass.');return true}
+  const d=/^(\d[\d\s/–-]*|a |few |one |two )\s*(dash(?:es)?|drops?)\s+(?:of )?(.+)/i.exec(t);if(d){out.notes.push('Add '+t.replace(/\.$/,'')+'.');return true}
+  const j=/^(?:the )?juice (?:of|from) (?:about )?(\d[\d\s./]*|half an?|an?|one)\s*(?:fresh |large |small |medium )?(limes?|lemons?|oranges?|grapefruits?)/i.exec(t);
+  if(j){const n=/^\d/.test(j[1])?j[1]:/half/i.test(j[1])?'1/2':'1';sort(label(j[2].replace(/s$/,'')),'juice of '+n,out);return true}
+  const a=amount(t);if(!a)return false;
+  const lead=a.before.replace(/[\s(:–—-]+$/,'').trim();
+  if(!lead){let n=a.after;const again=amount(n);if(again&&/^[\s(/|~≈-]*$/.test(again.before))n=again.after;n=label(n.replace(/^[\s)/]+/,''));if(!n||n.length>60)return false;sort(n,t,out);return true}
+  if(/^[\s).]*$/.test(a.after)&&lead.split(' ').length<=6&&!/\b(add|pour|serves?|makes|total|yield)\b/i.test(lead)){sort(label(lead),t,out);return true}
+  return false}
+function readRecipe(text,name=''){
+  const out={items:[],notes:[]},all=text.split(/\r?\n/).map(x=>x.trim()).filter(Boolean),L=[];
+  for(let x of all){const t=tidy(x),c=/^([^:]{2,60}):\s*(?=\d)/.exec(t);
+    if(c&&/[,;].*\d/.test(t)&&!amount(c[1])){name=name||c[1].trim();x=t.slice(c[0].length)}
+    L.push(...tidy(x).split(/[,;]\s*(?:and\s+)?(?=\d|juice of|top with|garnish)/i))}
+  let title='';
+  for(let i=0;i<L.length;i++){
+    const bare=new RegExp('^(?:'+NUM+')\\s*(?:'+UNIT+')$','i'),num=new RegExp('^(?:'+NUM+')$'),unit=new RegExp('^(?:'+UNIT+')$','i');
+    if(num.test(L[i])&&unit.test(L[i+1]||'')&&L[i+2]&&!/^\d/.test(L[i+2])){if(line(L[i]+' '+L[i+1]+' '+L[i+2],out))i+=2;continue}
+    if(bare.test(L[i])&&L[i+1]&&!/^\d/.test(L[i+1])){if(line(L[i]+' '+L[i+1],out))i++;continue}
+    const hit=line(L[i],out);
+    if(!hit&&!title&&!out.items.length){const m=/^title:\s*(.+)/i.exec(L[i]);if(m)title=m[1];else if(L.length<40&&L[i].length<=60&&!/^(ingredients|url|directions|method|recipe)\b/i.test(L[i]))title=L[i]}}
+  name=(name||title).split(/ \| | [-–—] /)[0].replace(/\s*(cocktail |drink )?recipe\b.*$/i,'').replace(/:$/,'').trim();
+  return draft(name,out,text)}
+async function get(url,opt={}){const c=new AbortController(),t=setTimeout(()=>c.abort(),25000);try{const a=await fetch(url,{...opt,signal:c.signal,credentials:'omit',referrerPolicy:'no-referrer'});if(!a.ok)throw Error('Answer '+a.status);return await a.text()}finally{clearTimeout(t)}}
+function byName(q){const k=same(q);return k?drinks.filter(d=>same(d.name).includes(k)).sort((a,b)=>a.name.length-b.name.length).slice(0,30):[]}
+function recipeIn(html){const doc=new DOMParser().parseFromString(html,'text/html');let hit=null;const text=x=>new DOMParser().parseFromString(String(x),'text/html').body.textContent;
+  const walk=o=>{if(hit||!o||typeof o!=='object')return;if(Array.isArray(o))return o.forEach(walk);if([].concat(o['@type']||[]).includes('Recipe')&&Array.isArray(o.recipeIngredient)){hit=o;return}Object.values(o).forEach(walk)};
+  doc.querySelectorAll('script[type="application/ld+json"]').forEach(e=>{try{walk(JSON.parse(e.textContent))}catch{}});
+  if(!hit)return null;const r=readRecipe(hit.recipeIngredient.map(text).join('\n'),text(hit.name||'Drink'));r.mix=blend(JSON.stringify(hit.recipeInstructions||''));return r.items.length?r:null}
+/* Web pages can't read other sites directly, so a free reader service (Jina) fetches the page. */
+async function byLink(u){const url=new URL(u);url.hash='';
+  try{const r=recipeIn(await get('https://r.jina.ai/'+url,{headers:{'x-respond-with':'html'}}));if(r)return r}catch(e){note('Link, first try: '+e.message)}
+  const r=readRecipe(await get('https://r.jina.ai/'+url));return r.items.length?r:null}
+
+/* ---- drink in progress ---- */
+function begin(kind,drink,code,list){
+  run={kind,drink,step:-1,got:[],over:false,text:kind==='mix'?'Starting the motor…':'Starting…'};
+  const r=run;go('run');
+  r.quiet=setTimeout(()=>{if(run===r&&r.step<0&&!r.over)stop('The shaker did not start. Check that it is on and standing flat.')},8000);
+  send(frame(code,list)).catch(()=>{if(run===r)finish('Could not reach the shaker. If the motor is running, use its power button.')});
+}
+const startPour=d=>begin('pour',d,'206',d.items.map(i=>i.ml));
+/* The shaker spends about 2 s on checks before the motor runs, so the countdown starts at its 218 reply. */
+/* The blades can stick from rest at slow and medium, so those start with a short burst on fast:
+   fast, wait for 218, one second, 202, wait for 200,401 (ready), then the real speed. */
+/* Keep the screen on while mixing, where the browser allows it. If it locks anyway, mixing stops. */
+let lock=null;
+async function awake(){const r=run;try{const l=await navigator.wakeLock?.request('screen');if(l){if(run===r&&!r.over)lock=l;else l.release()}}catch{}}
+const FAST='200',BURST=1000;
+function startMix(d,secs,mix=run?.mix||d.mix){const gentle=hasFizz(d),code=MIX[mix][1];begin('mix',d,gentle?code:FAST,[30]);run.mix=mix;run.left=secs;awake();if(code!==FAST&&!gentle)run.burst={code}}
+function burstOver(r){r.ack=setTimeout(()=>{if(run!==r||r.over||r.stopping)return;r.burst.ending=true;send('202').catch(()=>{});
+  r.quiet=setTimeout(()=>{if(run===r&&!r.over)stop('The shaker did not switch speed, so mixing was stopped.')},4000)},BURST)}
+function realSpeed(r){clearTimeout(r.quiet);const code=r.burst.code;r.burst=null;r.step=-1;
+  r.quiet=setTimeout(()=>{if(run===r&&r.step<0&&!r.over)stop('The shaker did not start mixing.')},8000);
+  send(frame(code,[30])).catch(()=>{if(run===r)finish('Could not reach the shaker. If the motor is running, use its power button.')})}
+function countDown(r){if(r.tick)return;const show=()=>r.text='Mixing, '+r.left+' s left';show();
+  r.tick=setInterval(()=>{if(run!==r||r.over)return clearInterval(r.tick);r.left--;if(r.left<=0)stop('Mixed. Check that the motor has stopped before you open the lid.',true);else{show();draw()}},1000)}
+function finish(text,ok=false){if(!run)return;lock?.release?.();lock=null;run.over=true;run.ok=ok;run.text=text;clearTimeout(run.quiet);clearInterval(run.tick);clearTimeout(run.ack);draw()}
+/* A stop only counts once the shaker answers 202,401. */
+function stop(text,ok=false){const r=run;if(!r||r.over||r.stopping)return;r.stopping={text,ok};clearInterval(r.tick);clearTimeout(r.quiet);r.text='Stopping…';draw();
+  let tries=0;const again=()=>{if(run!==r||r.over)return;if(tries++>=3)return finish('The shaker did not confirm the stop. If the motor is running, use its power button.');
+    send('202').catch(()=>{});r.ack=setTimeout(again,1200)};again()}
+async function cancelRun(text){if(!run||run.over)return;stop(text);const r=run;for(let i=0;i<40&&!r.over;i++)await new Promise(f=>setTimeout(f,100))}
+function hear(t){t=t.trim();if(!t)return;heardAt++;note('SHAKER '+t);const r=run;if(!r||r.over)return;
+  if(t==='202,401'&&r.stopping)return finish(r.stopping.text,r.stopping.ok);
+  if(t==='202,409')return finish('Cancelled at the shaker.');
+  if(r.stopping)return;
+  if(r.burst){if(/^218,\d+,405$/.test(t)&&!r.burst.ending&&r.step<0){r.step=0;clearTimeout(r.quiet);burstOver(r)}else if(t==='200,401'&&r.burst.ending)realSpeed(r);return}
+  let m;
+  if(t==='217,402'||t==='219,405'){r.text='Put the shaker back on a flat surface';}
+  else if(m=/^218,(\d+),405$/.exec(t)){r.step=+m[1];if(r.kind==='mix'){clearTimeout(r.quiet);countDown(r)}else r.text='Pour '+(r.drink.items[r.step]?.name||'the next ingredient')+' until the lights say stop'}
+  else if(m=/^231,([\d.]+)$/.exec(t)){if(r.kind==='pour')r.got[Math.max(r.step,0)]=+m[1]}
+  else if(m=/^222,209,(.+)$/.exec(t)){if(r.kind==='pour')return finish('All poured',true)}
+  else if(t.startsWith('222,'))return finish('The shaker ended this early.');
+  draw()}
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&run&&run.kind==='mix'&&!run.over)stop('Mixing stopped because you left the app.')});
+
+/* ---- screens ---- */
+const cur=()=>own.lists.find(l=>l.id===list);
+const screens={
+list(){const box=h('ul',{className:'list'}),count=h('p',{className:'soft',role:'status'});const fill=()=>{const terms=find.toLowerCase().split(/,|\band\b|&/).map(x=>x.trim()).filter(Boolean),have=shelf();
+    let hit=drinks.filter(d=>terms.every(q=>d.name.toLowerCase().includes(q)||d.items.some(i=>i.name.toLowerCase().includes(q)||kind(i.name).key===kind(q).key)));
+    const L=own.lists.find(l=>l.id===list);if(L)hit=hit.filter(d=>inList(L,d));
+    if(show!=='all')hit=hit.map(d=>[d,missing(d,have).length]).filter(x=>x[1]<=+show).sort((a,b)=>a[1]-b[1]).map(x=>x[0]);
+    const shown=hit.slice(0,60);count.textContent=hit.length>60?'Showing 60 of '+hit.length+'. Search to narrow it down.':hit.length+(hit.length===1?' drink':' drinks');
+    box.replaceChildren(...(hit.length?shown.map(d=>h('li',{},h('button',{className:'drink',onclick:()=>go('drink',{id:d.id})},pic(d),h('span',{},h('b',{},d.name),h('small',{},d.items.map(i=>i.name).join(', ')),(m=>show!=='all'&&m.length?h('small',{className:'need'},'Need '+joined(m)):'')(missing(d,have)))))):[h('li',{className:'soft'},L&&!L.ids.length?'Nothing in this list yet. Open a drink and tap the list’s name to add it.':'No drinks match')]))};fill();
+  const cur=own.lists.find(l=>l.id===list);
+  return[h('h1',{},cur?cur.name:'Drinks'),h('div',{className:'chips',role:'group','aria-label':'Lists'},[{id:'',name:'All'},...own.lists].map(l=>h('button',{'aria-pressed':String(l.id===(cur?.id||'')),onclick:()=>{list=l.id;draw()}},l.name)),h('button',{'aria-label':'Make or change lists',onclick:()=>go('lists')},'Lists +')),h('input',{type:'search',placeholder:'Drink, or ingredients like gin, lime','aria-label':'Search',value:find,oninput:e=>{find=e.target.value;fill()}}),
+    own.bar.length?h('select',{'aria-label':'Which drinks to show',style:'margin-top:10px',onchange:e=>{show=e.target.value;fill()}},[['all','All drinks'],['0','What I can make now'],['1','Missing one thing at most'],['2','Missing two things at most']].map(([v,t])=>h('option',{value:v,selected:v===show},t))):null,
+    h('button',{className:'wide',onclick:()=>go('bar')},own.bar.length?'My bar ('+own.bar.length+')':'Set up my bar'),
+    h('button',{className:'wide',onclick:()=>go('add')},'Add a drink'),count,box,
+    h('button',{className:'wide',onclick:()=>go('more')},'Backup and shaker log'),
+    !link&&h('button',{className:'wide',onclick:demo},'Practice without the shaker')]},
+lists(){const t=h('input',{placeholder:'Summer, brunch, winter','aria-label':'New list name',maxLength:40}),m=h('p',{role:'status'});
+  return[h('button',{onclick:()=>go('list')},'All drinks'),h('h1',{},'My lists'),h('label',{},'New list',t),h('button',{className:'go wide',onclick:()=>{const e=newList(t.value);if(e)m.textContent=e;else draw()}},'Make list'),m,
+    h('ul',{className:'list'},own.lists.map(l=>h('li',{className:'shelf'},h('span',{},h('b',{},l.name),h('small',{},l.ids.filter(i=>drinks.some(d=>d.id===i)).length+' drinks')),h('button',{style:'width:auto;padding:0 10px','aria-label':'Delete list '+l.name,onclick:e=>{const b=e.currentTarget;if(!b.sure){b.sure=true;b.textContent='Tap again';return}if(list===l.id)list='';keepOwn({...own,lists:own.lists.filter(x=>x.id!==l.id)});draw()}},'Delete')))),
+    h('p',{className:'soft'},'Deleting a list keeps the drinks.')]},
+drink(){const d=drinks.find(x=>x.id===view.id);if(!d)return screens.list();const need=own.bar.length?missing(d,shelf()):null;
+  return[h('button',{onclick:()=>go('list')},cur()?cur().name:'All drinks'),pic(d,'stage'),h('h1',{},d.name),
+    h('div',{className:'chips',role:'group','aria-label':'Put this drink in a list'},own.lists.map(l=>h('button',{'aria-pressed':String(inList(l,d)),onclick:()=>{toggle(l,d);draw()}},(inList(l,d)?'✓ ':'+ ')+l.name))),
+    h('ul',{className:'plates'},d.items.map((i,k)=>h('li',{className:'ing'},h('i',{},String(k+1)),h('span',{},i.name),h('span',{},oz(i.ml)+' · '+i.ml+' ml')))),
+    need&&h('p',{style:need.length?'color:var(--stop);font-weight:700':'font-weight:700'},need.length?'You still need '+joined(need)+'.':'You have everything that goes in the shaker.'),
+    d.note&&h('p',{},d.note),h('p',{className:'soft'},'Mixing: '+MIX[d.mix][0]),
+    h('button',{className:'go wide',disabled:!link,onclick:()=>startPour(d)},link?'Start pouring':'Connect the shaker to pour'),
+    h('p',{className:'soft'},'Empty shaker, lid off, on a flat surface. The motor stays off while you pour.'),
+    h('button',{className:'wide',disabled:!link,onclick:()=>{run={kind:'pour',drink:d,step:-1,got:[],over:true,ok:true,text:'Ready to stir or mix'};go('run')}},'Skip to stirring or mixing'),
+    h('button',{className:'wide',onclick:()=>go('edit',{id:d.id})},'Edit drink')]},
+run(){const mixer=(r,d)=>{const fizz=hasFizz(d),now=fizz?'slow':r.mix||(d.mix==='none'?'slow':d.mix),verb=now==='slow'?'Stir':'Mix';
+    return h('div',{},h('p',{},fizz?'This has something fizzy in it. Rest the lid on loosely so pressure can escape, and keep your hands clear. Slow stir only.':'Put the lid on first.'),
+      !fizz&&h('label',{style:'margin-bottom:10px'},'Speed',h('select',{onchange:e=>{r.mix=e.target.value;draw()}},['fast','medium','slow'].map(k=>h('option',{value:k,selected:k===now},MIX[k][0])))),
+      h('div',{className:'times'},(fizz?[5,10]:[5,10,15,30]).map(s=>h('button',{className:'go',disabled:!link,onclick:()=>startMix(d,s,now)},verb+' '+s+' s'))))};
+  const r=run,d=r.drink,busy=!r.over;
+  return[pic(d,'stage small'),h('h1',{},d.name),h('div',{className:'msg',role:'status'},r.text),
+    r.kind==='pour'&&h('ul',{className:'plates'},d.items.map((i,k)=>h('li',{className:'ing'+(r.got[k]!=null?' done':busy&&k===r.step?' now':'')},h('i',{},r.got[k]!=null?'✓':String(k+1)),h('span',{},i.name),h('span',{},r.got[k]!=null?'Poured '+Math.round(r.got[k])+' of '+i.ml:i.ml+' ml')))),
+    r.kind==='mix'&&busy&&h('p',{className:'soft'},(hasFizz(d)?'Keep the lid loose, your hands clear':'Keep the lid on')+' and this screen open. The shaker’s power button also stops the motor.'),
+    busy&&h('button',{className:'stop wide',disabled:!!r.stopping,onclick:()=>stop('Cancelled')},'Stop'),
+    !busy&&r.ok&&mixer(r,d),
+    !busy&&r.ok&&!link&&h('p',{className:'soft'},'Reconnect at the top to keep going. Your drink is still here.'),
+    !busy&&d.note&&h('p',{},d.note),
+    !busy&&h('button',{className:'wide',onclick:()=>{run=null;go('list')}},'Done')]},
+bar(){const t=h('textarea',{rows:3,placeholder:'White rum, bourbon, lime juice','aria-label':'Bottles to add'}),m=h('p',{role:'status'},view.msg||'');
+  const have=shelf(),need=new Map();if(own.bar.length)drinks.forEach(d=>{const x=missing(d,have);if(x.length===1){const k=kind(x[0]).key,e=need.get(k)||{name:x[0],n:0};e.n++;need.set(k,e)}});
+  const buy=[...need.values()].sort((a,b)=>b.n-a.n).slice(0,8),can=own.bar.length?drinks.filter(d=>!missing(d,have).length).length:0;
+  const add=()=>{const known=new Set(own.bar.map(b=>kind(b).key)),n=[];t.value.split(/[\n,;]+/).map(x=>label(tidy(x))).filter(Boolean).forEach(x=>{const k=kind(x).key;if(!known.has(k)){known.add(k);n.push(x.slice(0,60))}});
+    if(!n.length){m.textContent=t.value.trim()?'Those are already in your bar.':'Type or paste some bottles first.';return}
+    if(!keepOwn({...own,bar:own.bar.concat(n).sort((a,b)=>a.localeCompare(b))})){m.textContent='This browser would not save your bar.';return}view.msg='Added '+n.length+'.';draw()};
+  return[h('button',{onclick:()=>go('list')},'All drinks'),h('h1',{},'My bar'),h('label',{},'Add bottles and mixers, separated by commas or on separate lines',t),h('button',{className:'go wide',onclick:add},'Add to my bar'),m,
+    own.bar.length>0&&h('button',{className:'wide',onclick:()=>{show='0';find='';go('list')}},'Show the '+can+' I can make now'),
+    buy.length>0&&h('h2',{},'One bottle away'),
+    buy.length>0&&h('ul',{className:'list'},buy.map(b=>h('li',{},h('button',{onclick:()=>{show='1';find=b.name;go('list')}},h('b',{},b.name),h('small',{},'Would let you make '+b.n+' more'))))),
+    own.bar.length>0&&h('h2',{},'On my shelf'),
+    own.bar.length>0&&h('ul',{className:'list'},own.bar.map(b=>h('li',{className:'shelf'},h('span',{},b),h('button',{'aria-label':'Remove '+b,onclick:()=>{keepOwn({...own,bar:own.bar.filter(x=>x!==b)});view.msg='';draw()}},'×')))),
+    h('p',{className:'soft'},'This checks what goes in the shaker. Garnishes, bitters and top-ups are in each drink’s notes.')]},
+add(){const t=h('textarea',{rows:6,value:view.text||'',placeholder:'Paper plane\n\nor a page link\n\nor a whole recipe',oninput:e=>view.text=e.target.value}),m=h('p',{role:'status'},view.msg||'');
+  const me=view,use=d=>drinks.includes(d)?go('drink',{id:d.id}):go('edit',{draft:structuredClone(d),found:true});
+  const find=async e=>{const q=t.value.trim();if(!q)return m.textContent='Type or paste something first.';
+    const link=/^https?:\/\/\S+$/i.exec(q),pasted=!link&&(q.includes('\n')||amount(tidy(q)));
+    if(pasted){const d=readRecipe(q);return d.items.length?use(d):m.textContent='I couldn’t find any amounts in that, such as 2 oz or 60 ml.'}
+    e.target.disabled=true;m.textContent='Looking…';me.picks=null;
+    try{if(link){const d=await byLink(q);if(view!==me)return;if(d)return use(d);me.msg='I couldn’t find a recipe on that page. Copy the ingredients from the page and paste them here.'}
+      else{const l=byName(q);if(l.length===1)return use(l[0]);me.picks=l;me.msg=l.length?'Pick one:':'No drink by that name in the app. Try a shorter name, or paste a page link or the recipe.'}}
+    catch(x){note('Lookup failed: '+x.message);me.msg='That page could not be read. Copy the ingredients from it and paste them here.'}
+    if(view===me)draw()};
+  return[h('button',{onclick:()=>go('list')},'All drinks'),h('h1',{},'Add a drink'),h('label',{},'Drink name, page link or pasted recipe',t),h('button',{className:'go wide',onclick:find},'Find drink'),m,
+    view.picks?.length&&h('ul',{className:'list'},view.picks.map(d=>h('li',{},h('button',{className:'drink',onclick:()=>use(d)},pic(d),h('span',{},h('b',{},d.name),h('small',{},d.items.map(i=>i.name).join(', '))))))),
+    h('button',{className:'wide',onclick:()=>go('edit',{})},'Type it in myself'),
+    h('p',{className:'soft'},'Names are looked up in the app’s own list. Links are read through Jina Reader. Pasted recipes stay on this phone.')]},
+edit(){const old=drinks.find(x=>x.id===view.id),d=view.draft??=structuredClone(old||{name:'',mix:'fast',note:'',items:[{name:'',ml:30}]});
+  const err=h('p',{role:'alert',style:'color:var(--stop)'},view.warn||'');view.warn='';
+  const rows=h('div',{},d.items.map((it,k)=>h('div',{className:'edit'},
+    h('input',{value:it.name,placeholder:'Ingredient','aria-label':'Ingredient '+(k+1),oninput:e=>it.name=e.target.value}),
+    h('input',{value:it.oz??ozs(it.ml),inputMode:'decimal','aria-label':'Ounces of ingredient '+(k+1),oninput:e=>it.oz=e.target.value}),
+    h('button',{'aria-label':'Remove ingredient '+(k+1),onclick:()=>{d.items.splice(k,1);draw()}},'×'))));
+  const keep=()=>{const items=d.items.filter(i=>i.name.trim()).map(i=>({name:i.name.trim(),ml:i.oz===undefined?i.ml:Math.round(Number(String(i.oz).replace(',','.'))*OZ)}));
+    const n={id:old?.id||'u'+Date.now(),name:d.name.trim(),mix:d.mix,note:d.note.trim(),items};
+    if(!n.name)return err.textContent='Give the drink a name.';if(!items.length)return err.textContent='Add at least one ingredient.';
+    if(!items.every(i=>i.ml>0))return err.textContent='Every ingredient needs an amount in ounces, such as 1.5.';
+    const fizzy=items.filter(i=>FIZZ.test(i.name)&&!/syrup|liqueur/i.test(i.name));
+    const fz=fizzy.map(i=>i.name).join();if(fizzy.length&&view.fz!==fz){view.fz=fz;return err.textContent=joined(fizzy.map(i=>i.name))+' is fizzy. It’s safer to remove it here and add it in the glass, because stirring fizz in a closed shaker can build pressure. Tap Save again to keep it in the shaker.'}
+    const big=items.filter(i=>i.ml>BIG),sure=big.map(i=>i.name+i.ml).join();if(big.length&&view.sure!==sure){view.sure=sure;return err.textContent=big.map(i=>i.name+' is '+oz(i.ml)).join(', ')+'. That is a lot for one drink. Fix it, or tap Save again to keep it.'}
+    if(total(n)>MAX_ML)return err.textContent='That is more than 20 oz, too much for the shaker.';
+    if(!keepOwn({...own,mine:own.mine.filter(x=>x.id!==n.id).concat(n)}))return err.textContent='This browser would not save the drink.';go('drink',{id:n.id})};
+  return[h('h1',{},old?'Edit drink':view.found?'Check this drink':'New drink'),view.found&&h('p',{className:'soft'},'Check the amounts and order before you save.'),h('label',{},'Name',h('input',{value:d.name,oninput:e=>d.name=e.target.value})),
+    h('label',{},'Ingredients, in pouring order, with ounces'),rows,
+    d.items.length<MAX_ITEMS&&h('button',{className:'wide',onclick:()=>{d.items.push({name:'',ml:30});draw()}},'Add ingredient'),
+    h('label',{},'Mixing',h('select',{onchange:e=>d.mix=e.target.value},Object.entries(MIX).map(([k,v])=>h('option',{value:k,selected:k===d.mix},v[0])))),
+    h('label',{},'Notes',h('textarea',{rows:2,value:d.note,oninput:e=>d.note=e.target.value})),err,
+    h('div',{className:'row'},h('button',{onclick:()=>old?go('drink',{id:old.id}):go('list')},'Cancel'),h('button',{className:'go',onclick:keep},'Save')),
+    old&&h('button',{className:'stop wide',onclick:e=>{if(!e.target.sure){e.target.sure=true;e.target.textContent='Tap again to delete';return}keepOwn({...own,lists:own.lists.map(l=>({...l,ids:l.ids.filter(i=>i!==old.id)})),mine:own.mine.filter(x=>x.id!==old.id),gone:base.some(x=>x.id===old.id)?[...new Set([...own.gone,old.id])]:own.gone});go('list')}},'Delete drink')]},
+more(){const t=h('textarea',{rows:6,value:JSON.stringify(own),'aria-label':'Backup text'}),m=h('p',{role:'status'});
+  return[h('button',{onclick:()=>go('list')},'All drinks'),h('h1',{},'Backup'),
+    h('p',{className:'soft'},'Drinks you add or change are saved only on this phone. Copy this text somewhere safe, or paste a backup over it and restore.'),t,
+    h('div',{className:'row',style:'margin-top:10px'},h('button',{onclick:async()=>{try{await navigator.clipboard.writeText(t.value);m.textContent='Copied'}catch{t.select();m.textContent='Selected. Now copy it.'}}},'Copy'),
+      h('button',{onclick:()=>{try{const a=JSON.parse(t.value);if(!Array.isArray(a?.mine)||!Array.isArray(a.gone)||!a.mine.every(d=>valid(d)&&typeof d.id==='string'))throw 0;const mine=a.mine.map(d=>({id:d.id,name:d.name,mix:d.mix,note:String(d.note||''),items:d.items.map(({name,ml})=>({name,ml}))}));if(!keepOwn({mine,gone:a.gone.map(String),bar:Array.isArray(a.bar)?a.bar.filter(x=>typeof x==='string'&&x.trim()):[],lists:cleanLists(a.lists)}))throw 0;m.textContent='Restored your '+mine.length+' drinks, your bar and your lists'}catch{m.textContent='That is not a complete backup, so nothing changed.'}}},'Restore')),m,
+    h('p',{},h('a',{href:'drinks-credits.txt',style:'color:var(--text)'},'Where the drinks list comes from')),h('h2',{},'Shaker log'),h('div',{id:'log'},lines.join('\n')||'Nothing yet')]}
+};
+function draw(){app.replaceChildren(...screens[view.name]().filter(Boolean));$('bar').inert=!!(run&&!run.over)}
+$('connect').onclick=connect;draw();library();
+</script></body></html>
