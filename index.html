@@ -35,6 +35,9 @@ button:active{background:var(--soft)}button:disabled{opacity:.5;cursor:default}
 .pic{display:block;overflow:hidden;border-radius:9px;background:var(--soft);background:color-mix(in srgb,var(--c) 24%,var(--steel))}
 .pic svg{display:block;width:100%;height:100%}.drink .pic{width:62px;height:68px}.stage{height:224px;border-radius:14px;margin-top:12px}.stage.small{height:150px}
 .photo img{display:block;width:100%;height:100%;object-fit:cover}.stage.photo img{object-fit:contain}.stage.photo:not(.small){height:320px}
+.cup{display:block;flex:none;width:34px;height:42px;color:var(--text)}.cup svg{display:block;width:100%;height:100%}
+.serve{display:flex;align-items:center;gap:12px;font-weight:700}.serve small{display:block;font-weight:400;font-size:15px;color:var(--iron2)}
+.cups{list-style:none;margin:10px 0;padding:0;display:grid;gap:8px}.cups li{display:grid;grid-template-columns:64px minmax(0,1fr);gap:12px;padding:12px;border:1px solid var(--rule);border-radius:14px;background:var(--steel)}.cups .cup{width:64px;height:80px}.cups p{margin:4px 0;font-size:15px}.cups .chips{margin:8px 0 0}
 .plates{list-style:none;display:grid;gap:3px;margin:12px 0;padding:0}
 .ing{display:grid;grid-template-columns:30px minmax(0,1fr) auto;align-items:center;gap:10px;min-height:44px;padding:5px 12px 5px 7px;border-radius:5px;background:var(--plate);color:var(--plateInk);font-variant-numeric:tabular-nums}
 .ing small{display:block;opacity:.75;font-size:14px}
@@ -78,13 +81,14 @@ const START=[
 /* Built-in drinks come from START and drinks.json. The phone stores only what was added, changed or removed,
    so a newer drinks.json never overwrites someone's own drinks. */
 const KEY='my-shaker-v2';
-let base=START,own=load(),drinks=[],device=null,link=null,wanted=false,run=null,view={name:'list'},find='',show='all',list='',lines=[];
+let base=START,own=load(),drinks=[],device=null,link=null,wanted=false,run=null,view={name:'list'},find='',show='all',list='',glass='',lines=[];
 const app=document.getElementById('app'),$=id=>document.getElementById(id);
 function valid(d){return d&&typeof d.name==='string'&&d.name.trim()&&Object.hasOwn(MIX,d.mix)&&Array.isArray(d.items)&&d.items.length>0&&d.items.length<=MAX_ITEMS&&d.items.every(i=>i&&typeof i.name==='string'&&Number.isInteger(i.ml)&&i.ml>0)}
 function total(d){return d.items.reduce((a,i)=>a+i.ml,0)}
 function LISTS(){return[['fav','Favorites'],['party','Party drinks'],['slow','Slow drinks']].map(([id,name])=>({id,name,ids:[]}))}
+function cleanGlasses(a){return Array.isArray(a)?a.filter(x=>typeof x==='string'):[]}
 function cleanLists(a){return Array.isArray(a)?a.filter(l=>l&&typeof l.id==='string'&&typeof l.name==='string'&&Array.isArray(l.ids)).map(l=>({id:l.id,name:l.name.slice(0,40),ids:l.ids.map(String)})):LISTS()}
-function load(){try{const a=JSON.parse(localStorage.getItem(KEY));if(a&&Array.isArray(a.mine)&&Array.isArray(a.gone))return{mine:a.mine.filter(valid),gone:a.gone.map(String),bar:Array.isArray(a.bar)?a.bar.filter(x=>typeof x==='string'&&x.trim()):[],lists:cleanLists(a.lists)}}catch{}return{mine:[],gone:[],bar:[],lists:LISTS()}}
+function load(){try{const a=JSON.parse(localStorage.getItem(KEY));if(a&&Array.isArray(a.mine)&&Array.isArray(a.gone))return{mine:a.mine.filter(valid),gone:a.gone.map(String),bar:Array.isArray(a.bar)?a.bar.filter(x=>typeof x==='string'&&x.trim()):[],lists:cleanLists(a.lists),glasses:cleanGlasses(a.glasses)}}catch{/* Never let a bad read lead to saving over someone's drinks. */try{const raw=localStorage.getItem(KEY);if(raw)localStorage.setItem(KEY+'-rescued',raw)}catch{}}return{mine:[],gone:[],bar:[],lists:LISTS(),glasses:[]}}
 function merge(){const m=new Map(own.mine.map(d=>[d.id,d])),gone=new Set(own.gone),all=base.filter(d=>!gone.has(d.id)&&!m.has(d.id)).concat(own.mine).map(complete);return all.sort((a,b)=>a.name.localeCompare(b.name))}
 function keepOwn(next){try{localStorage.setItem(KEY,JSON.stringify(next))}catch{return false}own=next;drinks=merge();return true}
 const same=t=>t.toLowerCase().replace(/^the /,'').replace(/[^a-z0-9]/g,'')||t.trim().toLowerCase();
@@ -169,10 +173,11 @@ function look(d){const last=d.items.filter(late),still=d.items.filter(i=>!late(i
   for(const[name,ml]of parts){const m=TINT.find(x=>x[0].test(name)),c=m?m[1]:'#eef1e6',k=ml*(m?m[2]:.35);if(m&&/#f6eedd|#d9b995/.test(c))milky=true;rgb(c).forEach((v,i)=>sum[i]+=v*k);w+=k}
   const c='#'+sum.map(v=>Math.round(v/w).toString(16).padStart(2,'0')).join(''),fizz=hasFizz(d)||/top (up )?with|soda water|tonic|ginger beer|champagne|prosecco/.test(n),ml=total({items:main});
   const g=/shot glass/.test(t)?'shot':/\bmugs?\b|mule|toddy|irish coffee/.test(t)?'mug':/flute|champagne glass/.test(t)?'flute':/hurricane|tiki|zombie|colada/.test(t)?'hurricane':/highball|collins|tall glass|\bpint|sling|fizz\b/.test(t)?'highball':/rocks|old[- ]fashioned|lowball|tumbler|julep|snifter|over ice|fresh ice/.test(t)?'rocks':/wine glass|goblet|copa|spritz/.test(t)?'wine':/coupe|nick (&|and) nora/.test(t)?'coupe':/martini|cocktail glass|cosmo/.test(t)?'martini':fizz||ml>170?'highball':'coupe';
+  const named=cupNamed(d)?.[0],shape=GLASS[named]?named:{collins:'highball',pint:'highball',double:'rocks',julep:'rocks',copper:'mug',irish:'mug',nick:'coupe',margarita:'coupe',tiki:'hurricane',copa:'wine',snifter:'wine',cordial:'shot'}[named]||g;
   const gar=(/garnish[^.]*\.?[^.]*\./.exec(n)||[''])[0]+' '+(/(wedge|wheel|twist|peel|slice|sprig|cherry|olive)/.test(n)?n:'');
   const f=/salt (the )?rim|rim [^.]*salt|salted rim|sugar rim|rim [^.]*sugar/.test(n);
   const top=/coffee beans/.test(n)||d.name.toLowerCase().includes('espresso martini')?'beans':/olive/.test(gar)?'olive':/cherr/.test(gar)?'cherry':/mint/.test(gar)?'mint':/pineapple/.test(gar)?'pine':/cucumber/.test(gar)?'cuke':/nutmeg|cinnamon/.test(gar)?'spice':/lime/.test(gar)?'lime':/grapefruit/.test(gar)?'grapefruit':/orange/.test(gar)?'orange':/lemon/.test(gar)?'lemon':/twist|peel/.test(gar)?'lemon':'';
-  return{c,g,fizz,milky,rim:f,top,twist:/twist|peel|zest/.test(gar)&&!/wheel|wedge|slice/.test(gar)}}
+  return{c,g:shape,fizz,milky,rim:f,top,twist:/twist|peel|zest/.test(gar)&&!/wheel|wedge|slice/.test(gar)}}
 const FRUIT={lime:['#6aa53b','#dcecb0'],lemon:['#e9bf24','#fbf0a6'],orange:['#e8811f','#fccb83'],grapefruit:['#ea9a4e','#f6a596'],cuke:['#4b8b3b','#dff0cf']};
 function garnish(k,G){const[l,rr,y]=G[2],x=rr-3;
   if(FRUIT[k.top]){const[a,b]=FRUIT[k.top];if(k.twist)return`<path d="M${x-14} ${y+2}q9 -14 15 -4t13 -3q3 8 -4 12" fill="none" stroke="${a}" stroke-width="4.5" stroke-linecap="round"/>`;
@@ -207,6 +212,43 @@ function photoTools(d){const own=photos.has(d.id),said=h('p',{role:'alert',style
   const file=h('input',{type:'file',accept:'image/*',hidden:true,'aria-label':'Picture for '+d.name,onchange:async()=>{const f=file.files[0];if(!f)return;said.textContent='';try{await setPhoto(d.id,f);if(view.name==='drink'&&view.id===d.id)draw()}catch(e){said.textContent=e.message;file.value=''}}});
   return h('div',{},h('div',{className:'row',style:'margin-top:8px'},h('button',{onclick:()=>file.click()},own?'Change picture':'Use my own picture'),own&&h('button',{onclick:async()=>{try{await dropPhoto(d.id);draw()}catch{said.textContent='The picture could not be removed.'}}},'Use the drawing')),file,said)}
 function pic(d,cls=''){if(photos.has(d.id)){const e=h('span',{className:'pic photo '+cls},h('img',{src:photos.get(d.id),alt:''}));e.style.setProperty('--c',svg(d).c);return e}const v=svg(d),e=h('span',{className:'pic '+cls});e.style.setProperty('--c',v.c);e.innerHTML=v.svg;return e}
+
+/* ---- glasses ---- */
+/* id, name, what it is for, outline, stand-ins best first, words in a recipe that ask for it. Specific glasses come before general ones. */
+const CUPS=[
+ ['nick','Nick & Nora','A small, deep cup on a stem. The high sides stop spills, and the stem keeps your hand off a cold drink served without ice. Good for stirred drinks such as a Manhattan.','M27 24Q26 56 50 58Q74 56 73 24M50 58V96M35 98H65',['coupe','martini'],/nick (?:&|and|n) nora|nora glass/],
+ ['margarita','Margarita glass','A wide bowl over a narrower one. The broad rim is made for salt or sugar, and there is room for a frozen drink. Good for margaritas and daiquiris.','M14 22Q16 42 36 46Q38 60 50 61Q62 60 64 46Q84 42 86 22M50 61V96M33 98H67',['coupe','rocks'],/margarita glass/],
+ ['copper','Copper mug','The metal turns cold at once and keeps the ice from melting quickly. Good for a Moscow mule and other drinks with ginger beer.','M26 34L29 96H67L70 34ZM70 44Q88 44 86 62Q84 78 68 78M27 44H69',['mug','highball','rocks'],/copper (?:mug|cup)|mule mug/],
+ ['tiki','Tiki mug','A tall ceramic mug that holds plenty of crushed ice and a big garnish. Good for a mai tai, a zombie and other rum drinks.','M30 14L33 98H67L70 14ZM38 38H46M54 38H62M42 62H58M42 62V70H58V62M50 44V54',['hurricane','highball'],/tiki|zombie mug/],
+ ['julep','Julep cup','A metal cup that frosts on the outside when packed with crushed ice. Good for a mint julep or a smash.','M25 34L32 98H68L75 34ZM27 44H73M31 90H69',['rocks'],/julep/],
+ ['irish','Irish coffee glass','Heat-safe glass with a handle and a foot, so you can hold a hot drink and see the cream on top. Good for Irish coffee and toddies.','M31 20Q31 62 44 74H56Q69 62 69 20M68 30Q84 30 83 44Q82 56 66 56M50 74V92M36 96H64',['mug'],/irish coffee (?:glass|mug|cup)/],
+ ['snifter','Snifter','A wide bowl that narrows at the top to hold the aroma. Your hand warms the drink. Good for brandy, cognac and aged rum on their own.','M36 22Q14 60 38 74Q50 80 62 74Q86 60 64 22M50 78V94M34 97H66',['rocks','wine'],/snifter|brandy glass/],
+ ['copa','Copa or balloon glass','A big round bowl on a stem, with room for lots of ice, garnish and bubbles. Good for a gin and tonic or a spritz.','M26 14Q10 56 50 64Q90 56 74 14M50 64V96M32 98H68',['wine','highball'],/\bcopa\b|balloon glass/],
+ ['collins','Collins glass','Taller and narrower than a highball. The shape keeps bubbles longer and leaves room for ice and soda. Good for a Tom Collins or a mojito.','M35 6L37 99H63L65 6',['highball','pint'],/collins/],
+ ['pint','Pint glass','Holds about 16 oz. Good for beer, beer cocktails and large drinks such as a Bloody Mary.','M27 12L35 98H65L73 12',['highball','collins'],/\bpint|beer (?:glass|cup)|pilsner/],
+ ['double','Double rocks glass','A wider, heavier rocks glass that fits one large ice cube or a bigger drink. Good for a double old fashioned or a margarita on the rocks.','M17 30L23 98H77L83 30',['rocks'],/double (?:rocks|old)/],
+ ['cordial','Cordial glass','A tiny stemmed glass, about 1 to 2 oz. Good for small pours of a sweet liqueur after dinner.','M38 26Q37 56 50 60Q63 56 62 26M50 60V94M38 97H62',['shot','nick'],/cordial glass|after-dinner|liqueur glass/],
+ ['shot','Shot glass','Holds about 1.5 oz. Good for shots and layered shooters, and handy for measuring.',0,['cordial'],/shot glass/],
+ ['mug','Mug','Thick sides and a handle for hot drinks. Good for a hot toddy, hot buttered rum or spiked cider.',0,['irish','copper'],/\bmugs?\b|coffee cup/],
+ ['flute','Champagne flute','Tall and narrow, so bubbles last. Good for champagne, a French 75 or a mimosa.',0,['wine','coupe'],/flute|champagne glass/],
+ ['hurricane','Hurricane glass','A tall curved glass that holds about 15 to 20 oz. Good for a hurricane, a piña colada and other blended drinks.',0,['tiki','highball'],/hurricane glass/],
+ ['wine','Wine glass','The bowl gives the aroma room, and it takes ice well. Good for wine, sangria and spritzes.',0,['copa','highball'],/wine glass|goblet|burgundy glass/],
+ ['coupe','Coupe','A shallow bowl on a stem for drinks served cold without ice. The stem keeps your hand from warming it. Good for a daiquiri or a sidecar.',0,['nick','martini'],/coupe/],
+ ['martini','Martini glass','The classic V shape on a stem, for drinks served very cold without ice. Good for a martini or a cosmopolitan. It spills easily, so fill it low.',0,['coupe','nick'],/martini glass|cocktail glass/],
+ ['highball','Highball glass','A tall, straight glass for a spirit with ice and plenty of mixer. Good for a gin and tonic, a rum and coke or a whiskey highball.',0,['collins','pint'],/highball|tall glass|fizz glass|tall tumbler/],
+ ['rocks','Rocks glass','Short and sturdy, for sipping over ice. Also called an old fashioned or lowball glass. Good for an old fashioned, a negroni or a whiskey sour.',0,['double','julep'],/rocks? glass|fashioned glass|lowball|tumbler|whiske?y glass|short glass/]
+];
+const CUP=new Map(CUPS.map(c=>[c[0],c]));
+const cupPic=c=>{const e=h('span',{className:'cup'});e.innerHTML='<svg viewBox="8 2 84 102" aria-hidden="true"><path d="'+(c[3]||GLASS[c[0]][0])+'" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';return e};
+/* The glass a recipe names, or the one drawn for it. Mixing glasses and shot measures don't count. */
+const NAMED=[['collins',/\bcollins\b/],['copper',/\bmules?\b/],['julep',/\bjulep/],['margarita',/margarita/],['wine',/spritz|sangria/],['irish',/irish coffee/]];
+function cupNamed(d){const t=(d.note||'').toLowerCase().replace(/mixing (?:glass|cup)/g,''),hit=CUPS.map(c=>[c,t.search(c[5])]).filter(x=>x[1]>=0);
+  /* "Collins or highball": take the first one named, and the more specific glass when two match the same words. */
+  return hit.length?hit.reduce((a,b)=>b[1]<a[1]?b:a)[0]:null}
+const cupsFor=new WeakMap();
+function cupFor(d){let x=cupsFor.get(d);if(x)return x;const c=cupNamed(d),n=NAMED.find(n=>n[1].test(d.name.toLowerCase()));x={cup:c||CUP.get(n?n[0]:look(d).g),said:!!c};cupsFor.set(d,x);return x}
+function serveIn(d){const{cup,said}=cupFor(d),mine=own.glasses,has=mine.includes(cup[0]),swap=mine.length&&!has?cup[4].find(g=>mine.includes(g)):null;
+  return h('p',{className:'serve'},cupPic(cup),h('span',{},(said?'Serve in: ':'Suggested glass: ')+cup[1],mine.length>0&&h('small',{},has?'You have this.':swap?'You don’t have one. Use your '+CUP.get(swap)[1].toLowerCase()+'.':'You don’t have one. Use whatever glass it fits in.')))}
 
 /* ---- lists ---- */
 const inList=(l,d)=>l.ids.includes(d.id);
@@ -407,13 +449,13 @@ function search(text){const q=flat(text);if(!q)return drinks;
   return drinks.filter(d=>hit.has(d))}
 const screens={
 list(){const box=h('ul',{className:'list'}),count=h('p',{className:'soft',role:'status'});const fill=()=>{const have=shelf();
-    let hit=search(find);
+    let hit=search(find);if(glass)hit=hit.filter(d=>cupFor(d).cup[0]===glass);
     const L=own.lists.find(l=>l.id===list);if(L)hit=hit.filter(d=>inList(L,d));
     if(show!=='all')hit=hit.map(d=>[d,missing(d,have).length]).filter(x=>x[1]<=+show).sort((a,b)=>a[1]-b[1]).map(x=>x[0]);
     const shown=hit.slice(0,60);count.textContent=hit.length>60?'Showing 60 of '+hit.length+'. Search to narrow it down.':hit.length+(hit.length===1?' drink':' drinks');
     box.replaceChildren(...(hit.length?shown.map(d=>h('li',{},h('button',{className:'drink',onclick:()=>go('drink',{id:d.id})},pic(d),h('span',{},h('b',{},d.name),h('small',{},parts(d).join(', ')),(m=>show!=='all'&&m.length?h('small',{className:'need'},'Need '+joined(m)):'')(missing(d,have)))))):[h('li',{className:'soft'},L&&!L.ids.length?'Nothing in this list yet. Open a drink and tap the list’s name to add it.':'No drinks match')]))};fill();
   const cur=own.lists.find(l=>l.id===list);
-  return[h('h1',{},cur?cur.name:'Drinks'),h('div',{className:'chips',role:'group','aria-label':'Lists'},[{id:'',name:'All'},...own.lists].map(l=>h('button',{'aria-pressed':String(l.id===(cur?.id||'')),onclick:()=>{list=l.id;draw()}},l.name)),h('button',{'aria-label':'Make or change lists',onclick:()=>go('lists')},'Lists +')),h('input',{type:'search',placeholder:'Drink, or ingredients like gin, lime','aria-label':'Search',value:find,oninput:e=>{find=e.target.value;fill()}}),
+  return[h('h1',{},cur?cur.name:'Drinks'),h('div',{className:'chips',role:'group','aria-label':'Lists'},[{id:'',name:'All'},...own.lists].map(l=>h('button',{'aria-pressed':String(l.id===(cur?.id||'')),onclick:()=>{list=l.id;draw()}},l.name)),h('button',{'aria-label':'Make or change lists',onclick:()=>go('lists')},'Lists +')),glass&&h('div',{className:'chips'},h('button',{'aria-pressed':'true','aria-label':'Stop showing only '+CUP.get(glass)[1],onclick:()=>{glass='';draw()}},CUP.get(glass)[1]+' ×')),h('input',{type:'search',placeholder:'Drink, or ingredients like gin, lime','aria-label':'Search',value:find,oninput:e=>{find=e.target.value;fill()}}),
     own.bar.length?h('select',{'aria-label':'Which drinks to show',style:'margin-top:10px',onchange:e=>{show=e.target.value;fill()}},[['all','All drinks'],['0','What I can make now'],['1','Missing one thing at most'],['2','Missing two things at most']].map(([v,t])=>h('option',{value:v,selected:v===show},t))):null,
     h('button',{className:'wide',onclick:()=>go('bar')},own.bar.length?'My bar ('+own.bar.length+')':'Set up my bar'),
     h('button',{className:'wide',onclick:()=>go('add')},'Add a drink'),count,box,
@@ -444,7 +486,7 @@ drink(){const d=drinks.find(x=>x.id===view.id);if(!d)return screens.list();const
       h('p',{className:'soft'},bad?'Type a number from 0.25 to 50.':'In the shaker: '+oz(ml)+(b.x===1?'':', '+b.x+' drinks')+'.'),
       full&&fits.length>0&&room>0&&h('button',{className:'wide',onclick:()=>{fits.forEach(k=>b.off.add(k));fill()}},'Leave out the '+joined(fits.map(k=>d.items[k].name)).toLowerCase()+' and add it later'),
       many&&h('p',{style:'color:var(--stop);font-weight:700'},'The shaker can pour 14 ingredients at most.'),
-      form,
+      form,serveIn(d),
       need&&h('p',{style:need.length?'color:var(--stop);font-weight:700':'font-weight:700'},need.length?'You still need '+joined(need)+'.':'You have everything it checks for.'),
       d.note&&h('p',{},d.note),d.note&&b.x!==1&&h('p',{className:'soft'},'Those notes are for one drink.'),h('p',{className:'soft'},'Mixing: '+MIX[d.mix][0]),
       h('button',{className:'go wide',disabled:!link||many||bad||!m.items.length,onclick:()=>startPour(m)},!link?'Connect the shaker to pour':!m.items.length?'Nothing to pour':'Start pouring'),
@@ -473,21 +515,32 @@ run(){const mixer=(r,d)=>{const fizz=fizzIn(r),plan=fizz||d.mix==='none'?'slow':
     !busy&&(r.ok&&r.stage==='still'&&!mixed||!r.ok&&r.stage==='rest'&&r.kind==='pour')&&pourRest(),
     !busy&&r.ok&&!link&&h('p',{className:'soft'},'Reconnect at the top to keep going. Your drink is still here.'),
     !busy&&r.ok&&mixed&&d.later?.length>0&&h('p',{},'Still to add: '+joined(d.later.map(i=>oz(i.ml)+' '+i.name.toLowerCase()))+(d.x>1?', or '+joined(d.later.map(i=>oz(i.each)))+' in each drink':'')+'.'),
-    !busy&&d.note&&h('p',{},d.note),
+    !busy&&serveIn(d.src||d),!busy&&d.note&&h('p',{},d.note),
     !busy&&h('button',{className:'wide',onclick:()=>{run=null;batch=null;go('list')}},'Done')]},
 bar(){const t=h('textarea',{rows:3,placeholder:'White rum, bourbon, lime juice','aria-label':'Bottles to add'}),m=h('p',{role:'status'},view.msg||'');
   const have=shelf(),need=new Map();if(own.bar.length)drinks.forEach(d=>{const x=missing(d,have);if(x.length===1){const k=kind(x[0]).key,e=need.get(k)||{name:x[0],n:0};e.n++;if(x[0].length<e.name.length)e.name=x[0];need.set(k,e)}});
   const buy=[...need.values()].sort((a,b)=>b.n-a.n).slice(0,8),can=own.bar.length?drinks.filter(d=>!missing(d,have).length).length:0;
-  const add=()=>{const known=new Set(own.bar.map(b=>kind(b).key)),n=[];t.value.split(/[\n,;]+/).map(x=>label(tidy(x))).filter(Boolean).forEach(x=>{const k=kind(x).key;if(!known.has(k)){known.add(k);n.push(x.slice(0,60))}});
-    if(!n.length){m.textContent=t.value.trim()?'Those are already in your bar.':'Type or paste some bottles first.';return}
-    if(!keepOwn({...own,bar:own.bar.concat(n).sort((a,b)=>a.localeCompare(b))})){m.textContent='This browser would not save your bar.';return}view.msg='Added '+n.length+'.';draw()};
-  return[h('button',{onclick:()=>go('list')},'All drinks'),h('h1',{},'My bar'),h('label',{},'Add bottles and mixers, separated by commas or on separate lines',t),h('button',{className:'go wide',onclick:add},'Add to my bar'),m,
-    own.bar.length>0&&h('button',{className:'wide',onclick:()=>{show='0';find='';go('list')}},'Show the '+can+' I can make now'),
+  const put=l=>{const known=new Set(own.bar.map(b=>kind(b).key)),n=[];l.map(x=>label(tidy(x))).filter(Boolean).forEach(x=>{const k=kind(x).key;if(!known.has(k)){known.add(k);n.push(x.slice(0,60))}});
+    if(!n.length)return 0;return keepOwn({...own,bar:own.bar.concat(n).sort((a,b)=>a.localeCompare(b))})?n.length:-1};
+  const add=()=>{const n=put(t.value.split(/[\n,;]+/));if(n>0){view.msg='Added '+n+'.';draw()}else m.textContent=n?'This browser would not save your bar.':t.value.trim()?'Those are already in your bar.':'Type or paste some bottles first.'};
+  /* The bottles the recipes use most, to tap instead of type. */
+  const used=new Map();drinks.forEach(d=>d.items.forEach(i=>{const k=kind(i.name).key;if(k==='water')return;const e=used.get(k)||{n:0,names:new Map()};e.n++;e.names.set(i.name,(e.names.get(i.name)||0)+1);used.set(k,e)}));
+  const mine=new Set(own.bar.map(b=>kind(b).key)),common=[...used].filter(([k])=>!mine.has(k)).sort((a,b)=>b[1].n-a[1].n).slice(0,36).map(([,e])=>[...e.names].sort((a,b)=>b[1]-a[1])[0][0]).sort((a,b)=>a.localeCompare(b));
+  const picks=h('details',{className:'more',open:!!view.picking,ontoggle:e=>view.picking=e.target.open},h('summary',{},'Tap what you have instead of typing'),h('div',{className:'chips'},common.map(n=>h('button',{onclick:()=>{put([n]);view.msg='Added '+n+'.';const y=scrollY;draw();scrollTo(0,y)}},'+ '+n))));
+  return[h('button',{onclick:()=>go('list')},'All drinks'),h('h1',{},'My bar'),h('label',{},'Add bottles and mixers, separated by commas or on separate lines',t),h('button',{className:'go wide',onclick:add},'Add to my bar'),m,picks,h('h2',{},'Glassware'),h('button',{className:'wide',onclick:()=>go('glasses')},own.glasses.length?'My glasses ('+own.glasses.length+')':'See every glass and what it’s for'),
+    own.bar.length>0&&h('button',{className:'wide',onclick:()=>{show='0';find='';glass='';go('list')}},'Show the '+can+' I can make now'),
     buy.length>0&&h('h2',{},'One bottle away'),
-    buy.length>0&&h('ul',{className:'list'},buy.map(b=>h('li',{},h('button',{onclick:()=>{show='1';find=b.name;go('list')}},h('b',{},b.name),h('small',{},'Would let you make '+b.n+' more'))))),
+    buy.length>0&&h('ul',{className:'list'},buy.map(b=>h('li',{},h('button',{onclick:()=>{show='1';find=b.name;glass='';go('list')}},h('b',{},b.name),h('small',{},'Would let you make '+b.n+' more'))))),
     own.bar.length>0&&h('h2',{},'On my shelf'),
     own.bar.length>0&&h('ul',{className:'list'},own.bar.map(b=>h('li',{className:'shelf'},h('span',{},b),h('button',{'aria-label':'Remove '+b,onclick:()=>{keepOwn({...own,bar:own.bar.filter(x=>x!==b)});view.msg='';draw()}},'×')))),
     h('p',{className:'soft'},'This checks everything you pour, including mixers such as tonic. It doesn’t check garnishes or bitters.')]},
+glasses(){const by=new Map(CUPS.map(c=>[c[0],[]]));drinks.forEach(d=>by.get(cupFor(d).cup[0]).push(d));
+  const flip=(id,has)=>{keepOwn({...own,glasses:has?own.glasses.filter(x=>x!==id):own.glasses.concat(id)});const y=scrollY;draw();scrollTo(0,y)};
+  return[h('button',{onclick:()=>go('bar')},'My bar'),h('h1',{},'Glassware'),h('p',{className:'soft'},'Tap “I have this” for the ones you own. Each drink then says which of yours to use.'),
+    h('ul',{className:'cups'},[...CUPS].sort((a,b)=>a[1].localeCompare(b[1])).map(c=>{const has=own.glasses.includes(c[0]),l=by.get(c[0]);
+      return h('li',{},cupPic(c),h('div',{},h('b',{className:'name'},c[1]),h('p',{},c[2]),
+        h('div',{className:'chips'},h('button',{'aria-pressed':String(has),'aria-label':'I have this: '+c[1],onclick:()=>flip(c[0],has)},has?'✓ I have this':'I have this'),
+          l.length>0&&h('button',{'aria-label':'See drinks for '+c[1],onclick:()=>{glass=c[0];find='';show='all';list='';go('list')}},'See '+l.length+(l.length===1?' drink':' drinks')))))}))]},
 add(){const t=h('textarea',{rows:6,value:view.text||'',placeholder:'Paper plane\n\nor a page link\n\nor a whole recipe',oninput:e=>view.text=e.target.value}),m=h('p',{role:'status'},view.msg||'');
   const me=view,use=d=>drinks.includes(d)?go('drink',{id:d.id}):go('edit',{draft:structuredClone(complete(d)),found:true});
   const find=async e=>{const q=t.value.trim();if(!q)return m.textContent='Type or paste something first.';
@@ -525,7 +578,7 @@ more(){const t=h('textarea',{rows:6,value:JSON.stringify(own),'aria-label':'Back
   return[h('button',{onclick:()=>go('list')},'All drinks'),h('h1',{},'Backup'),
     h('p',{className:'soft'},'Drinks you add or change are saved only on this phone. Copy this text somewhere safe, or paste a backup over it and restore. Your own pictures are not in this text, so keep the originals.'),t,
     h('div',{className:'row',style:'margin-top:10px'},h('button',{onclick:async()=>{try{await navigator.clipboard.writeText(t.value);m.textContent='Copied'}catch{t.select();m.textContent='Selected. Now copy it.'}}},'Copy'),
-      h('button',{onclick:()=>{try{const a=JSON.parse(t.value);if(!Array.isArray(a?.mine)||!Array.isArray(a.gone)||!a.mine.every(d=>valid(d)&&typeof d.id==='string'))throw 0;const mine=a.mine.map(d=>({id:d.id,name:d.name,mix:d.mix,note:String(d.note||''),...(d.full===true?{full:true}:{}),items:d.items.map(({name,ml,top,about})=>({name,ml,...(top===true?{top}:{}),...(about===true?{about}:{})}))}));if(!keepOwn({mine,gone:a.gone.map(String),bar:Array.isArray(a.bar)?a.bar.filter(x=>typeof x==='string'&&x.trim()):[],lists:cleanLists(a.lists)}))throw 0;m.textContent='Restored your '+mine.length+' drinks, your bar and your lists'}catch{m.textContent='That is not a complete backup, so nothing changed.'}}},'Restore')),m,
+      h('button',{onclick:()=>{try{const a=JSON.parse(t.value);if(!Array.isArray(a?.mine)||!Array.isArray(a.gone)||!a.mine.every(d=>valid(d)&&typeof d.id==='string'))throw 0;const mine=a.mine.map(d=>({id:d.id,name:d.name,mix:d.mix,note:String(d.note||''),...(d.full===true?{full:true}:{}),items:d.items.map(({name,ml,top,about})=>({name,ml,...(top===true?{top}:{}),...(about===true?{about}:{})}))}));if(!keepOwn({mine,gone:a.gone.map(String),bar:Array.isArray(a.bar)?a.bar.filter(x=>typeof x==='string'&&x.trim()):[],lists:cleanLists(a.lists),glasses:cleanGlasses(a.glasses)}))throw 0;m.textContent='Restored your '+mine.length+' drinks, your bar and your lists'}catch{m.textContent='That is not a complete backup, so nothing changed.'}}},'Restore')),m,
     h('p',{},h('a',{href:'drinks-credits.txt',style:'color:var(--text)'},'Where the drinks list comes from')),h('h2',{},'Shaker log'),h('div',{id:'log'},lines.join('\n')||'Nothing yet')]}
 };
 function draw(){app.replaceChildren(...screens[view.name]().filter(Boolean));$('bar').inert=!!(run&&!run.over)}
