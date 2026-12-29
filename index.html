@@ -36,6 +36,7 @@ button:active{background:var(--soft)}button:disabled{opacity:.5;cursor:default}
 .pic svg{display:block;width:100%;height:100%}.drink .pic{width:62px;height:68px}.stage{height:224px;border-radius:14px;margin-top:12px}.stage.small{height:150px}
 .plates{list-style:none;display:grid;gap:3px;margin:12px 0;padding:0}
 .ing{display:grid;grid-template-columns:30px minmax(0,1fr) auto;align-items:center;gap:10px;min-height:44px;padding:5px 12px 5px 7px;border-radius:5px;background:var(--plate);color:var(--plateInk);font-variant-numeric:tabular-nums}
+.ing small{display:block;opacity:.75;font-size:14px}
 .ing i{display:grid;place-items:center;width:30px;height:28px;border-radius:3px;background:var(--tag);color:var(--tagInk);font:800 18px/1 var(--display)}
 .ing span:last-child{white-space:nowrap}.ing.now{box-shadow:inset 0 0 0 3px var(--lit);font-weight:700}.ing.done i{background:var(--lit)}
 .shelf{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:4px 6px 4px 14px;border:1px solid var(--rule);border-radius:12px;background:var(--steel)}.list .shelf button{width:48px;padding:0;text-align:center;border:0;background:none}
@@ -72,14 +73,14 @@ const START=[
 /* Built-in drinks come from START and drinks.json. The phone stores only what was added, changed or removed,
    so a newer drinks.json never overwrites someone's own drinks. */
 const KEY='my-shaker-v2';
-let base=START,own=load(),drinks=merge(),device=null,link=null,wanted=false,run=null,view={name:'list'},find='',show='all',list='',lines=[];
+let base=START,own=load(),drinks=[],device=null,link=null,wanted=false,run=null,view={name:'list'},find='',show='all',list='',lines=[];
 const app=document.getElementById('app'),$=id=>document.getElementById(id);
 function valid(d){return d&&typeof d.name==='string'&&d.name.trim()&&Object.hasOwn(MIX,d.mix)&&Array.isArray(d.items)&&d.items.length>0&&d.items.length<=MAX_ITEMS&&d.items.every(i=>i&&typeof i.name==='string'&&Number.isInteger(i.ml)&&i.ml>0)&&total(d)<=MAX_ML}
 function total(d){return d.items.reduce((a,i)=>a+i.ml,0)}
 function LISTS(){return[['fav','Favorites'],['party','Party drinks'],['slow','Slow drinks']].map(([id,name])=>({id,name,ids:[]}))}
 function cleanLists(a){return Array.isArray(a)?a.filter(l=>l&&typeof l.id==='string'&&typeof l.name==='string'&&Array.isArray(l.ids)).map(l=>({id:l.id,name:l.name.slice(0,40),ids:l.ids.map(String)})):LISTS()}
 function load(){try{const a=JSON.parse(localStorage.getItem(KEY));if(a&&Array.isArray(a.mine)&&Array.isArray(a.gone))return{mine:a.mine.filter(valid),gone:a.gone.map(String),bar:Array.isArray(a.bar)?a.bar.filter(x=>typeof x==='string'&&x.trim()):[],lists:cleanLists(a.lists)}}catch{}return{mine:[],gone:[],bar:[],lists:LISTS()}}
-function merge(){const m=new Map(own.mine.map(d=>[d.id,d])),gone=new Set(own.gone),all=base.filter(d=>!gone.has(d.id)&&!m.has(d.id)).concat(own.mine);return all.sort((a,b)=>a.name.localeCompare(b.name))}
+function merge(){const m=new Map(own.mine.map(d=>[d.id,d])),gone=new Set(own.gone),all=base.filter(d=>!gone.has(d.id)&&!m.has(d.id)).concat(own.mine).map(complete);return all.sort((a,b)=>a.name.localeCompare(b.name))}
 function keepOwn(next){try{localStorage.setItem(KEY,JSON.stringify(next))}catch{return false}own=next;drinks=merge();return true}
 const same=t=>t.toLowerCase().replace(/^the /,'').replace(/[^a-z0-9]/g,'')||t.trim().toLowerCase();
 async function library(){try{const a=await(await fetch('drinks.json')).json();const l=a.map((d,i)=>({...d,id:'l-'+(d.id??same(String(d.name))),note:String(d.note||'')})).filter(valid),have=new Set(START.map(d=>same(d.name))),ids=new Set();
@@ -158,10 +159,10 @@ const GLASS={ // outline, drink inside it, rim [left,right,y], ice positions
  mug:['M24 30V96H68V30M68 42Q86 42 86 60Q86 78 68 78','M26 44V94H66V44Z',[24,68,30]],
  shot:['M34 44L38 98H62L66 44','M35.5 54L39.5 95H60.500L64.5 54Z',[34,66,44]]};
 const rgb=c=>[1,3,5].map(i=>parseInt(c.slice(i,i+2),16));
-function look(d){const n=(d.note||'').toLowerCase(),t=n+' '+d.name.toLowerCase(),sum=[0,0,0];let w=0,milky=false;
-  const parts=d.items.map(i=>[i.name.toLowerCase(),i.ml]);if(/top with[^.]*(cola|coke)/.test(n))parts.push(['tea',90]);if(/top with[^.]*(champagne|prosecco|cava|sparkling wine|beer)/.test(n))parts.push(['honey',45]);
+function look(d){const last=d.items.filter(late),still=d.items.filter(i=>!late(i)),main=still.length?still:d.items,n=((d.note||'')+(last.length?' top with '+last.map(i=>i.name).join(' '):'')).toLowerCase(),t=n+' '+d.name.toLowerCase(),sum=[0,0,0];let w=0,milky=false;
+  const parts=main.map(i=>[i.name.toLowerCase(),i.ml]);if(/top with[^.]*(cola|coke)/.test(n))parts.push(['tea',90]);if(/top with[^.]*(champagne|prosecco|cava|sparkling wine|beer)/.test(n))parts.push(['honey',45]);
   for(const[name,ml]of parts){const m=TINT.find(x=>x[0].test(name)),c=m?m[1]:'#eef1e6',k=ml*(m?m[2]:.35);if(m&&/#f6eedd|#d9b995/.test(c))milky=true;rgb(c).forEach((v,i)=>sum[i]+=v*k);w+=k}
-  const c='#'+sum.map(v=>Math.round(v/w).toString(16).padStart(2,'0')).join(''),fizz=hasFizz(d)||/top (up )?with|soda water|tonic|ginger beer|champagne|prosecco/.test(n),ml=total(d);
+  const c='#'+sum.map(v=>Math.round(v/w).toString(16).padStart(2,'0')).join(''),fizz=hasFizz(d)||/top (up )?with|soda water|tonic|ginger beer|champagne|prosecco/.test(n),ml=total({items:main});
   const g=/shot glass/.test(t)?'shot':/\bmugs?\b|mule|toddy|irish coffee/.test(t)?'mug':/flute|champagne glass/.test(t)?'flute':/hurricane|tiki|zombie|colada/.test(t)?'hurricane':/highball|collins|tall glass|\bpint|sling|fizz\b/.test(t)?'highball':/rocks|old[- ]fashioned|lowball|tumbler|julep|snifter|over ice|fresh ice/.test(t)?'rocks':/wine glass|goblet|copa|spritz/.test(t)?'wine':/coupe|nick (&|and) nora/.test(t)?'coupe':/martini|cocktail glass|cosmo/.test(t)?'martini':fizz||ml>170?'highball':'coupe';
   const gar=(/garnish[^.]*\.?[^.]*\./.exec(n)||[''])[0]+' '+(/(wedge|wheel|twist|peel|slice|sprig|cherry|olive)/.test(n)?n:'');
   const f=/salt (the )?rim|rim [^.]*salt|salted rim|sugar rim|rim [^.]*sugar/.test(n);
@@ -218,7 +219,7 @@ const kinds=new Map();
 function kind(name){let k=kinds.get(name);if(k)return k;const t=plain(name);const m=KINDS.find(x=>x[0].test(t));
   k=m&&m[1]?{key:m[1],family:m[2]||null}:/cognac|brandy/.test(t)&&!/liqueur|apricot|cherry|peach|apple|pear|plum|berry/.test(t)?{key:'brandy',family:null}:{key:t.split(' ').map(w=>w.replace(/([^s])s$/,'$1')).sort().join(' '),family:null};kinds.set(name,k);return k}
 /* A recipe that just says "rum" or "whiskey" is happy with any of them; "white rum" needs white rum. */
-function shelf(){const have=new Set();own.bar.forEach(b=>{const k=kind(b);have.add(k.key);if(k.family)have.add(k.family)});return have}
+function shelf(){const have=new Set(['water']);own.bar.forEach(b=>{const k=kind(b);have.add(k.key);if(k.family)have.add(k.family)});return have}
 /* Mixers topped up in the glass, such as tonic, count too. Bitters and garnishes do not. */
 const missing=(d,have)=>[...new Map(d.items.map(i=>i.name).concat(extras(d).mixers).filter(n=>!have.has(kind(n).key)).map(n=>[kind(n).key,n])).values()];
 const joined=a=>a.length<2?a.join(''):a.slice(0,-1).join(', ')+' and '+a.at(-1);
@@ -229,7 +230,7 @@ const UNITS=[['fl\\.? ?oz\\.?|fluid ounces?|ounces?|oz\\.?',30],['millilit(?:er|
 const NUM='\\d+(?:[.,]\\d+)?(?:\\s*/\\s*\\d+)?(?:\\s+\\d+\\s*/\\s*\\d+)?',UNIT=UNITS.map(u=>u[0]).join('|');
 const AMOUNT=new RegExp('('+NUM+')(?:\\s*(?:-|–|to)\\s*'+NUM+')?\\s*('+UNIT+')(?![a-z])','i');
 const hasFizz=d=>d.items.some(i=>FIZZ.test(i.name)&&!/syrup|liqueur/i.test(i.name));
-const FIZZ=/soda water|club soda|soda$|sparkling|seltzer|tonic water|^tonic$|ginger (beer|ale)|\bcola\b|\bcoke\b|champagne|prosecco|\bcava\b|sprite|7.?up|lemonade.*fizzy|\bbeer\b|lager|carbonated/i;
+const FIZZ=/soda water|club soda|soda$|sparkling|seltzer|\btonic\b(?! wine)|red bull|kombucha|ginger (beer|ale)|\bcola\b|\bcoke\b|champagne|prosecco|\bcava\b|sprite|7.?up|lemonade.*fizzy|\bbeer\b|lager|carbonated/i;
 const number=t=>t.trim().replace(/\s*\/\s*/g,'/').split(/\s+/).reduce((a,x)=>{const[n,d]=x.replace(',','.').split('/');return a+(d?n/d:+n)},0);
 const tidy=t=>t.replace(/[½¼¾⅓⅔⅛⅜⅝⅞⅙⅕]/g,c=>' '+FR[c]+' ').replace(/\u2044/g,'/').replace(/\[([^\]]*)\]\([^)]*\)/g,'$1').replace(/[*_`#|]+/g,' ').replace(/[ \t\u00a0]+/g,' ').trim();
 function amount(t){const m=AMOUNT.exec(t);if(!m)return null;const u=UNITS.find(x=>new RegExp('^(?:'+x[0]+')$','i').test(m[2])),ml=Math.round(number(m[1])*u[1]);return ml>0&&ml<=MAX_ML?{ml,before:t.slice(0,m.index),after:t.slice(m.index+m[0].length)}:null}
@@ -283,13 +284,17 @@ async function byLink(u){const url=new URL(u);url.hash='';
   const r=readRecipe(await get('https://r.jina.ai/'+url));return r.items.length?r:null}
 
 /* ---- drink in progress ---- */
-function begin(kind,drink,code,list){
-  run={kind,drink,step:-1,got:[],over:false,text:kind==='mix'?'Starting the motor…':'Starting…'};
+function begin(kind,drink,code,list,more={}){
+  run={kind,drink,step:-1,from:0,got:[],stage:'all',over:false,...more,text:kind==='mix'?'Starting the motor…':'Starting…'};
   const r=run;go('run');
   r.quiet=setTimeout(()=>{if(run===r&&r.step<0&&!r.over)stop('The shaker did not start. Check that it is on and standing flat.')},8000);
   send(frame(code,list)).catch(()=>{if(run===r)finish('Could not reach the shaker. If the motor is running, use its power button.')});
 }
-const startPour=d=>begin('pour',d,'206',d.items.map(i=>i.ml));
+/* A drink that gets mixed and has fizz is poured in two goes: everything still, mix with the lid on, then the fizz. */
+const firstStage=d=>twoPours(d)?'still':'all',lates=d=>d.items.filter(late);
+const startPour=d=>begin('pour',d,'206',(twoPours(d)?d.items.filter(i=>!late(i)):d.items).map(i=>i.ml),{stage:firstStage(d)});
+const startRest=(d,got)=>{const from=d.items.length-lates(d).length;begin('pour',d,'206',lates(d).map(i=>i.ml),{stage:'rest',from,got:got.slice(0,from)})};
+const fizzIn=r=>r.stage!=='still'&&hasFizz(r.drink);
 /* The shaker spends about 2 s on checks before the motor runs, so the countdown starts at its 218 reply. */
 /* The blades can stick from rest at slow and medium, so those start with a short burst on fast:
    fast, wait for 218, one second, 202, wait for 200,401 (ready), then the real speed. */
@@ -297,7 +302,7 @@ const startPour=d=>begin('pour',d,'206',d.items.map(i=>i.ml));
 let lock=null;
 async function awake(){const r=run;try{const l=await navigator.wakeLock?.request('screen');if(l){if(run===r&&!r.over)lock=l;else l.release()}}catch{}}
 const FAST='200',BURST=1000;
-function startMix(d,secs,mix=run?.mix||d.mix){const gentle=hasFizz(d),code=MIX[mix][1];begin('mix',d,gentle?code:FAST,[30]);run.mix=mix;run.left=secs;awake();if(code!==FAST&&!gentle)run.burst={code}}
+function startMix(d,secs,mix=run?.mix||d.mix){const{stage='all',got=[]}=run||{},gentle=stage!=='still'&&hasFizz(d),code=MIX[mix][1];begin('mix',d,gentle?code:FAST,[30],{stage,got});run.mix=mix;run.left=secs;awake();if(code!==FAST&&!gentle)run.burst={code}}
 function burstOver(r){r.ack=setTimeout(()=>{if(run!==r||r.over||r.stopping)return;r.burst.ending=true;send('202').catch(()=>{});
   r.quiet=setTimeout(()=>{if(run===r&&!r.over)stop('The shaker did not switch speed, so mixing was stopped.')},4000)},BURST)}
 function realSpeed(r){clearTimeout(r.quiet);const code=r.burst.code;r.burst=null;r.step=-1;
@@ -318,23 +323,44 @@ function hear(t){t=t.trim();if(!t)return;heardAt++;note('SHAKER '+t);const r=run
   if(r.burst){if(/^218,\d+,405$/.test(t)&&!r.burst.ending&&r.step<0){r.step=0;clearTimeout(r.quiet);burstOver(r)}else if(t==='200,401'&&r.burst.ending)realSpeed(r);return}
   let m;
   if(t==='217,402'||t==='219,405'){r.text='Put the shaker back on a flat surface';}
-  else if(m=/^218,(\d+),405$/.exec(t)){r.step=+m[1];if(r.kind==='mix'){clearTimeout(r.quiet);countDown(r)}else r.text='Pour '+(r.drink.items[r.step]?.name||'the next ingredient')+' until the lights say stop'}
-  else if(m=/^231,([\d.]+)$/.exec(t)){if(r.kind==='pour')r.got[Math.max(r.step,0)]=+m[1]}
-  else if(m=/^222,209,(.+)$/.exec(t)){if(r.kind==='pour')return finish('All poured',true)}
+  else if(m=/^218,(\d+),405$/.exec(t)){r.step=+m[1];if(r.kind==='mix'){clearTimeout(r.quiet);countDown(r)}else r.text='Pour '+(r.drink.items[r.from+r.step]?.name||'the next ingredient')+' until the lights say stop'}
+  else if(m=/^231,([\d.]+)$/.exec(t)){if(r.kind==='pour')r.got[r.from+Math.max(r.step,0)]=+m[1]}
+  else if(m=/^222,209,(.+)$/.exec(t)){if(r.kind==='pour')return finish(r.stage==='still'?'First part poured':'All poured',true)}
   else if(t.startsWith('222,'))return finish('The shaker ended this early.');
   draw()}
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&run&&run.kind==='mix'&&!run.over)stop('Mixing stopped because you left the app.')});
 
 /* ---- screens ---- */
 const cur=()=>own.lists.find(l=>l.id===list);
-/* Tonic, soda and dashes never go in the shaker, so recipes keep them in the notes. They still count as ingredients. */
+/* Recipes keep mixers, dashes and leaves in their notes. They still count as ingredients. */
 const extraOf=new Map();
-function extras(d){const key=d.id+d.note;let x=extraOf.get(key);if(x)return x;x=[];x.mixers=[];
-  const add=(t,top)=>{t=t.replace(/^(?:about |a |an |the |\d+(?:[.,/]\d+)?|\.\d+|\s)+/i,'').replace(/^(?:fl )?(?:oz|ounces?|ml|cl|dash(?:es)?|drops?|leaves|leaf|slices?|sprigs?|pieces?|pinch(?:es)?|cubes?|wedges?|wheels?|twists?|peel|strips?|sticks?|stalks?|branch(?:es)?|chunks?|bunch|bottles?|cans?|parts?|pcs?|gm?|inch|quarter|sprinkles?(?: of)?|drizzle|rinse|line|scoop|tablespoons?|tbsp|teaspoons?|tsp|(?:bar ?|tea ?)?spoons?|splash|spash|cups?)\b\s*(?:of )?/i,'').split(/,| in (?:the|a) | to (?:the|a|your|fill) | and (?:gently |lightly )?(?:stir|garnish|serve|fill)| until | or |\(/i)[0].trim();
-    if(!t||t.length>45||/\bice\b|ingredients|remaining|alcohol|glass|garnish|^(?:long|dr)$|^[^a-z]/i.test(t))return;t=t[0].toUpperCase()+t.slice(1);const k=kind(t).key;if(!d.items.concat(x.map(name=>({name}))).some(i=>kind(i.name).key===k)){x.push(t);if(top||FIZZ.test(t))x.mixers.push(t)}};
-  const top=/\btop(?:ped)?(?: up| off| it)? with (.+?)(?=[.;](?:\s|$)|$)/i.exec(d.note);if(top)add(top[1],true);
+function amountOf(t){const m=/^(?:about )?(\d+(?:[.,]\d+)?|[.,]\d+)(?: ?(?:-|to) ?\d+)?\s*(fl oz|oz|ounces?|ml|cl|dash(?:es)?|drops?|leaves|leaf|slices?|sprigs?|pieces?|pinch(?:es)?|cubes?|wedges?|tablespoons?|tbsp|teaspoons?|tsp|bar ?spoons?|splash|cups?|cans?|bottles?|parts?|g)?\b/i.exec(t.trim());
+  if(!m)return'';const n=Number(m[1].replace(',','.')),u=(m[2]||'').toLowerCase();if(!n)return'';
+  if(/oz|ounce/.test(u))return n+' oz · '+Math.round(n*OZ)+' ml';if(u==='ml'||u==='cl'){const v=u==='cl'?n*10:n;return v<5?v+' ml':oz(v)+' · '+Math.round(v)+' ml'}return n+(u?' '+u:'')}
+const LONG=/juice|cider|lemonade|limonade|soda|beer|wine|moscato|champ|tea$|water|schweppes|sanbitter|sanbitt|\bting\b|limca|club.mate|julmust|energy drink/i;
+const SOLID=/flower|seasoning|\boil$|whipped|foam|froth|cream$|sorbet|ice cream|nutmeg|cinnamon|berr(y|ies)$|slices?$|wedges?$|peel$|twist|leaves|^mint|sugar$|salt|bitters|sprinkle|powder|seeds?$|jam$|zest|pepper|cereal|cucumber$|^lime$|^lemon$|fruit$|egg|grapes?$|cherr(y|ies)$|cherries|pineapple$|ginger$|marmalade/i;
+function extras(d){const key=d.id+'|'+d.note+'|'+d.items.map(i=>i.name);let x=extraOf.get(key);if(x)return x;x=[];x.mixers=[];x.amt={};x.pour=[];
+  const add=(t,top)=>{t=t.replace(/^top with /i,'');const amt=amountOf(t);t=t.replace(/^(?:about |a |an |the |\d+(?:[.,/]\d+)?|\.\d+|\s)+/i,'').replace(/^(?:fl )?(?:oz|ounces?|ml|cl|dash(?:es)?|drops?|leaves|leaf|slices?|sprigs?|pieces?|pinch(?:es)?|cubes?|wedges?|wheels?|twists?|peel|strips?|sticks?|stalks?|branch(?:es)?|chunks?|bunch|bottles?|cans?|parts?|pcs?|gm?|inch|quarter|sprinkles?(?: of)?|drizzle|rinse|line|scoop|tablespoons?|tbsp|teaspoons?|tsp|(?:bar ?|tea ?)?spoons?|splash|spash|cups?)\b\s*(?:of )?/i,'').split(/,| in (?:the|a) | to (?:the|a|your|fill) | and (?:gently |lightly )?(?:stir|garnish|serve|fill)| until | or | & | and finally | shake well| for topping|\(/i)[0].trim();
+    if(!t||t.length>45||/\bice\b|ingredients|remaining|alcohol|glass|garnish|^(?:long|dr)$|^[^a-z]/i.test(t))return;t=t[0].toUpperCase()+t.slice(1);const k=kind(t).key;if(!d.items.concat(x.map(name=>({name}))).some(i=>kind(i.name).key===k)){x.push(t);x.amt[t]=amt;const fizz=FIZZ.test(t)&&!/syrup|liqueur/i.test(t),ml=+(/ · (\d+) ml/.exec(amt)||[])[1]||0;
+      if(!SOLID.test(t)){if(top||fizz){x.mixers.push(t);if(ml||!amt&&(fizz||LONG.test(t)))x.pour.push({name:t,ml:ml||90,top:true,...(ml?{}:{about:true})})}else if(ml>=5)x.pour.push({name:t,ml})}}};
+  const top=/\btop(?:ped)?(?: up| off| it)? with (.+?)(?=[.;](?:\s|$)|$)/i.exec(d.note);if(top&&!d.items.some(late))add(top[1],true);
   for(const m of d.note.matchAll(/(?:^|\. )Add ((?:\d|\.\d).*?)(?=[.;](?:\s|$)|$)/g))add(m[1]);
+  for(const f of d.note.split(/[.;](?:\s|$)/)){if(/chill|soak|strain|melt|drain|omit|or water glass/i.test(f))continue;
+    if(/\b(?:add|pour|with|and|into) (?:some |fresh |cold |hot |boiling |still )*water\b/i.test(f))add('Water')}
   extraOf.set(key,x);return x}
+/* Fizz and anything that tops up a drink goes in last, after any mixing. */
+const late=i=>!!i.top||FIZZ.test(i.name)&&!/syrup|liqueur/i.test(i.name);
+const inOrder=l=>l.filter(i=>!late(i)).concat(l.filter(late));
+const twoPours=d=>d.mix!=='none'&&d.items.some(late)&&!d.items.every(late);
+/* Recipes keep measured liquids such as tonic in their notes. This makes each one a pour, so the shaker weighs it.
+   What doesn't fit in the shaker, or can't be weighed, stays in the notes. */
+const whole=new WeakMap();
+function complete(d){if(d.full)return d;let w=whole.get(d);if(w)return w;const items=d.items.slice(),took=[];
+  for(const i of extras(d).pour)if(items.length<MAX_ITEMS&&total({items})+i.ml<=MAX_ML){items.push(i);took.push(kind(i.name).key)}
+  const has=new Set(items.map(i=>kind(i.name).key)),said=d.note.match(/.+?(?:\.(?=\s|$)|$)\s*/g)||[];
+  const noted=said.filter(t=>{if(!took.length||!/^\s*(Top with|Add [\d.])/.test(t))return true;const x=extras({id:'',note:t.trim(),items:[]});return!(x.length&&x.every(n=>has.has(kind(n).key)))}).join('').trim();
+  w={...d,note:noted,items:inOrder(items)};whole.set(d,w);return w}
+const byHand=d=>{const x=extras(d);return x.map((n,k)=>h('li',{className:'ing'},h('i',{},String(d.items.length+k+1)),h('span',{},n,h('small',{},x.mixers.includes(n)?'Add in the glass':'Add by hand')),h('span',{},x.amt[n])))};
 const parts=d=>d.items.map(i=>i.name).concat(extras(d));
 const flat=t=>t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[’']/g,'').replace(/\s+/g,' ').trim();
 /* Every ingredient typed must be in the drink. "gin" is the whole word, so it does not find ginger beer; half-typed words still match. */
@@ -369,23 +395,27 @@ lists(){const t=h('input',{placeholder:'Summer, brunch, winter','aria-label':'Ne
 drink(){const d=drinks.find(x=>x.id===view.id);if(!d)return screens.list();const need=own.bar.length?missing(d,shelf()):null;
   return[h('button',{onclick:()=>go('list')},cur()?cur().name:'All drinks'),pic(d,'stage'),h('h1',{},d.name),
     h('div',{className:'chips',role:'group','aria-label':'Put this drink in a list'},own.lists.map(l=>h('button',{'aria-pressed':String(inList(l,d)),onclick:()=>{toggle(l,d);draw()}},(inList(l,d)?'✓ ':'+ ')+l.name))),
-    h('ul',{className:'plates'},d.items.map((i,k)=>h('li',{className:'ing'},h('i',{},String(k+1)),h('span',{},i.name),h('span',{},oz(i.ml)+' · '+i.ml+' ml')))),
-    need&&h('p',{style:need.length?'color:var(--stop);font-weight:700':'font-weight:700'},need.length?'You still need '+joined(need)+'.':'You have everything that goes in the shaker.'),
+    h('ul',{className:'plates'},d.items.map((i,k)=>h('li',{className:'ing'},h('i',{},String(k+1)),h('span',{},i.name,(twoPours(d)&&late(i)||i.about)&&h('small',{},[twoPours(d)&&late(i)&&'Poured after mixing',i.about&&'Recipe gives no amount'].filter(Boolean).join('. '))),h('span',{},(i.about?'About ':'')+oz(i.ml)+' · '+i.ml+' ml'))),byHand(d)),
+    need&&h('p',{style:need.length?'color:var(--stop);font-weight:700':'font-weight:700'},need.length?'You still need '+joined(need)+'.':'You have everything it checks for.'),
     d.note&&h('p',{},d.note),h('p',{className:'soft'},'Mixing: '+MIX[d.mix][0]),
     h('button',{className:'go wide',disabled:!link,onclick:()=>startPour(d)},link?'Start pouring':'Connect the shaker to pour'),
     h('p',{className:'soft'},'Empty shaker, lid off, on a flat surface. The motor stays off while you pour.'),
-    h('button',{className:'wide',disabled:!link,onclick:()=>{run={kind:'pour',drink:d,step:-1,got:[],over:true,ok:true,text:'Ready to stir or mix'};go('run')}},'Skip to stirring or mixing'),
+    h('button',{className:'wide',disabled:!link,onclick:()=>{run={kind:'pour',drink:d,step:-1,from:0,got:[],stage:firstStage(d),over:true,ok:true,text:'Ready to stir or mix'};go('run')}},'Skip to stirring or mixing'),
     h('button',{className:'wide',onclick:()=>go('edit',{id:d.id})},'Edit drink')]},
-run(){const mixer=(r,d)=>{const fizz=hasFizz(d),now=fizz?'slow':r.mix||(d.mix==='none'?'slow':d.mix),verb=now==='slow'?'Stir':'Mix';
+run(){const mixer=(r,d)=>{const fizz=fizzIn(r),now=fizz?'slow':r.mix||(d.mix==='none'?'slow':d.mix),verb=now==='slow'?'Stir':'Mix';
     return h('div',{},h('p',{},fizz?'This has something fizzy in it. Rest the lid on loosely so pressure can escape, and keep your hands clear. Slow stir only.':'Put the lid on first.'),
       !fizz&&h('label',{style:'margin-bottom:10px'},'Speed',h('select',{onchange:e=>{r.mix=e.target.value;draw()}},['fast','medium','slow'].map(k=>h('option',{value:k,selected:k===now},MIX[k][0])))),
       h('div',{className:'times'},(fizz?[5,10]:[5,10,15,30]).map(s=>h('button',{className:'go',disabled:!link,onclick:()=>startMix(d,s,now)},verb+' '+s+' s'))))};
-  const r=run,d=r.drink,busy=!r.over;
+  const r=run,d=r.drink,busy=!r.over,rest=joined(lates(d).map(i=>i.name)).toLowerCase(),mixed=r.kind==='mix';
+  const more=()=>h('div',{},mixed?h('p',{},'Take the lid off, then pour the last part.'):h('p',{},'Mix this first, before the '+rest+' goes in.'));
+  const pourRest=()=>h('button',{className:mixed||r.stage==='rest'?'go wide':'wide',disabled:!link,onclick:()=>startRest(d,r.got)},mixed||r.stage==='rest'?'Pour the '+rest:'Skip mixing and pour the '+rest);
   return[pic(d,'stage small'),h('h1',{},d.name),h('div',{className:'msg',role:'status'},r.text),
-    r.kind==='pour'&&h('ul',{className:'plates'},d.items.map((i,k)=>h('li',{className:'ing'+(r.got[k]!=null?' done':busy&&k===r.step?' now':'')},h('i',{},r.got[k]!=null?'✓':String(k+1)),h('span',{},i.name),h('span',{},r.got[k]!=null?'Poured '+Math.round(r.got[k])+' of '+i.ml:i.ml+' ml')))),
-    r.kind==='mix'&&busy&&h('p',{className:'soft'},(hasFizz(d)?'Keep the lid loose, your hands clear':'Keep the lid on')+' and this screen open. The shaker’s power button also stops the motor.'),
+    r.kind==='pour'&&h('ul',{className:'plates'},d.items.map((i,k)=>h('li',{className:'ing'+(r.got[k]!=null?' done':busy&&k===r.from+r.step?' now':'')},h('i',{},r.got[k]!=null?'✓':String(k+1)),h('span',{},i.name),h('span',{},r.got[k]!=null?'Poured '+Math.round(r.got[k])+' of '+i.ml:i.ml+' ml'))),byHand(d)),
+    r.kind==='mix'&&busy&&h('p',{className:'soft'},(fizzIn(r)?'Keep the lid loose, your hands clear':'Keep the lid on')+' and this screen open. The shaker’s power button also stops the motor.'),
     busy&&h('button',{className:'stop wide',disabled:!!r.stopping,onclick:()=>stop('Cancelled')},'Stop'),
+    !busy&&r.ok&&r.stage==='still'&&more(),!busy&&r.ok&&r.stage==='still'&&mixed&&pourRest(),
     !busy&&r.ok&&mixer(r,d),
+    !busy&&(r.ok&&r.stage==='still'&&!mixed||!r.ok&&r.stage==='rest'&&r.kind==='pour')&&pourRest(),
     !busy&&r.ok&&!link&&h('p',{className:'soft'},'Reconnect at the top to keep going. Your drink is still here.'),
     !busy&&d.note&&h('p',{},d.note),
     !busy&&h('button',{className:'wide',onclick:()=>{run=null;go('list')}},'Done')]},
@@ -401,9 +431,9 @@ bar(){const t=h('textarea',{rows:3,placeholder:'White rum, bourbon, lime juice',
     buy.length>0&&h('ul',{className:'list'},buy.map(b=>h('li',{},h('button',{onclick:()=>{show='1';find=b.name;go('list')}},h('b',{},b.name),h('small',{},'Would let you make '+b.n+' more'))))),
     own.bar.length>0&&h('h2',{},'On my shelf'),
     own.bar.length>0&&h('ul',{className:'list'},own.bar.map(b=>h('li',{className:'shelf'},h('span',{},b),h('button',{'aria-label':'Remove '+b,onclick:()=>{keepOwn({...own,bar:own.bar.filter(x=>x!==b)});view.msg='';draw()}},'×')))),
-    h('p',{className:'soft'},'This checks what goes in the shaker and the mixers you top up with, such as tonic. It doesn’t check garnishes or bitters.')]},
+    h('p',{className:'soft'},'This checks everything you pour, including mixers such as tonic. It doesn’t check garnishes or bitters.')]},
 add(){const t=h('textarea',{rows:6,value:view.text||'',placeholder:'Paper plane\n\nor a page link\n\nor a whole recipe',oninput:e=>view.text=e.target.value}),m=h('p',{role:'status'},view.msg||'');
-  const me=view,use=d=>drinks.includes(d)?go('drink',{id:d.id}):go('edit',{draft:structuredClone(d),found:true});
+  const me=view,use=d=>drinks.includes(d)?go('drink',{id:d.id}):go('edit',{draft:structuredClone(complete(d)),found:true});
   const find=async e=>{const q=t.value.trim();if(!q)return m.textContent='Type or paste something first.';
     const link=/^https?:\/\/\S+$/i.exec(q),pasted=!link&&(q.includes('\n')||amount(tidy(q)));
     if(pasted){const d=readRecipe(q);return d.items.length?use(d):m.textContent='I couldn’t find any amounts in that, such as 2 oz or 60 ml.'}
@@ -422,17 +452,15 @@ edit(){const old=drinks.find(x=>x.id===view.id),d=view.draft??=structuredClone(o
     h('input',{value:it.name,placeholder:'Ingredient','aria-label':'Ingredient '+(k+1),oninput:e=>it.name=e.target.value}),
     h('input',{value:it.oz??ozs(it.ml),inputMode:'decimal','aria-label':'Ounces of ingredient '+(k+1),oninput:e=>it.oz=e.target.value}),
     h('button',{'aria-label':'Remove ingredient '+(k+1),onclick:()=>{d.items.splice(k,1);draw()}},'×'))));
-  const keep=()=>{const items=d.items.filter(i=>i.name.trim()).map(i=>({name:i.name.trim(),ml:i.oz===undefined?i.ml:Math.round(Number(String(i.oz).replace(',','.'))*OZ)}));
-    const n={id:old?.id||'u'+Date.now(),name:d.name.trim(),mix:d.mix,note:d.note.trim(),items};
+  const keep=()=>{const items=d.items.filter(i=>i.name.trim()).map(i=>({name:i.name.trim(),ml:i.oz===undefined?i.ml:Math.round(Number(String(i.oz).replace(',','.'))*OZ),...(i.top?{top:true}:{}),...(i.about&&i.oz===undefined?{about:true}:{})}));
+    const n={id:old?.id||'u'+Date.now(),name:d.name.trim(),mix:d.mix,note:d.note.trim(),full:true,items:inOrder(items)};
     if(!n.name)return err.textContent='Give the drink a name.';if(!items.length)return err.textContent='Add at least one ingredient.';
     if(!items.every(i=>i.ml>0))return err.textContent='Every ingredient needs an amount in ounces, such as 1.5.';
-    const fizzy=items.filter(i=>FIZZ.test(i.name)&&!/syrup|liqueur/i.test(i.name));
-    const fz=fizzy.map(i=>i.name).join();if(fizzy.length&&view.fz!==fz){view.fz=fz;return err.textContent=joined(fizzy.map(i=>i.name))+' is fizzy. It’s safer to remove it here and add it in the glass, because stirring fizz in a closed shaker can build pressure. Tap Save again to keep it in the shaker.'}
     const big=items.filter(i=>i.ml>BIG),sure=big.map(i=>i.name+i.ml).join();if(big.length&&view.sure!==sure){view.sure=sure;return err.textContent=big.map(i=>i.name+' is '+oz(i.ml)).join(', ')+'. That is a lot for one drink. Fix it, or tap Save again to keep it.'}
     if(total(n)>MAX_ML)return err.textContent='That is more than 20 oz, too much for the shaker.';
     if(!keepOwn({...own,mine:own.mine.filter(x=>x.id!==n.id).concat(n)}))return err.textContent='This browser would not save the drink.';go('drink',{id:n.id})};
   return[h('h1',{},old?'Edit drink':view.found?'Check this drink':'New drink'),view.found&&h('p',{className:'soft'},'Check the amounts and order before you save.'),h('label',{},'Name',h('input',{value:d.name,oninput:e=>d.name=e.target.value})),
-    h('label',{},'Ingredients, in pouring order, with ounces'),rows,
+    h('label',{},'Ingredients, in pouring order, with ounces. Fizzy ones always go in last.'),rows,
     d.items.length<MAX_ITEMS&&h('button',{className:'wide',onclick:()=>{d.items.push({name:'',ml:30});draw()}},'Add ingredient'),
     h('label',{},'Mixing',h('select',{onchange:e=>d.mix=e.target.value},Object.entries(MIX).map(([k,v])=>h('option',{value:k,selected:k===d.mix},v[0])))),
     h('label',{},'Notes',h('textarea',{rows:2,value:d.note,oninput:e=>d.note=e.target.value})),err,
@@ -442,9 +470,9 @@ more(){const t=h('textarea',{rows:6,value:JSON.stringify(own),'aria-label':'Back
   return[h('button',{onclick:()=>go('list')},'All drinks'),h('h1',{},'Backup'),
     h('p',{className:'soft'},'Drinks you add or change are saved only on this phone. Copy this text somewhere safe, or paste a backup over it and restore.'),t,
     h('div',{className:'row',style:'margin-top:10px'},h('button',{onclick:async()=>{try{await navigator.clipboard.writeText(t.value);m.textContent='Copied'}catch{t.select();m.textContent='Selected. Now copy it.'}}},'Copy'),
-      h('button',{onclick:()=>{try{const a=JSON.parse(t.value);if(!Array.isArray(a?.mine)||!Array.isArray(a.gone)||!a.mine.every(d=>valid(d)&&typeof d.id==='string'))throw 0;const mine=a.mine.map(d=>({id:d.id,name:d.name,mix:d.mix,note:String(d.note||''),items:d.items.map(({name,ml})=>({name,ml}))}));if(!keepOwn({mine,gone:a.gone.map(String),bar:Array.isArray(a.bar)?a.bar.filter(x=>typeof x==='string'&&x.trim()):[],lists:cleanLists(a.lists)}))throw 0;m.textContent='Restored your '+mine.length+' drinks, your bar and your lists'}catch{m.textContent='That is not a complete backup, so nothing changed.'}}},'Restore')),m,
+      h('button',{onclick:()=>{try{const a=JSON.parse(t.value);if(!Array.isArray(a?.mine)||!Array.isArray(a.gone)||!a.mine.every(d=>valid(d)&&typeof d.id==='string'))throw 0;const mine=a.mine.map(d=>({id:d.id,name:d.name,mix:d.mix,note:String(d.note||''),...(d.full===true?{full:true}:{}),items:d.items.map(({name,ml,top,about})=>({name,ml,...(top===true?{top}:{}),...(about===true?{about}:{})}))}));if(!keepOwn({mine,gone:a.gone.map(String),bar:Array.isArray(a.bar)?a.bar.filter(x=>typeof x==='string'&&x.trim()):[],lists:cleanLists(a.lists)}))throw 0;m.textContent='Restored your '+mine.length+' drinks, your bar and your lists'}catch{m.textContent='That is not a complete backup, so nothing changed.'}}},'Restore')),m,
     h('p',{},h('a',{href:'drinks-credits.txt',style:'color:var(--text)'},'Where the drinks list comes from')),h('h2',{},'Shaker log'),h('div',{id:'log'},lines.join('\n')||'Nothing yet')]}
 };
 function draw(){app.replaceChildren(...screens[view.name]().filter(Boolean));$('bar').inert=!!(run&&!run.over)}
-$('connect').onclick=connect;draw();library();
+$('connect').onclick=connect;drinks=merge();draw();library();
 </script></body></html>
