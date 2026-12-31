@@ -76,7 +76,7 @@ box-shadow:inset 0 1.5px 0 #ffffffb3,inset 0 -2px 1px #0006,0 0 0 1px #0007,var(
 .ing small{display:block;color:#c3c9c7;font-size:14px}
 .ing i{display:grid;place-items:center;width:32px;height:30px;border-radius:7px;background:linear-gradient(#fff,var(--tag) 50%,#b9c0bc);color:var(--tagInk);text-shadow:none;box-shadow:inset 0 1px 0 #fff,0 1px 2px #000a;font:800 19px/1 var(--display)}
 .ing span:last-child{white-space:nowrap}.ing.now{box-shadow:inset 0 0 0 3px var(--lit),0 0 14px #35b8ab80;font-weight:700}.ing.done i{background:linear-gradient(#a5eae1,var(--lit) 55%,#6bd8cc)}
-.shelf{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:6px 7px 6px 14px}.list .shelf button{width:46px;min-height:44px;padding:0;text-align:center}
+.shelf{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:6px 7px 6px 14px}.list .card .row button{text-align:center;padding:8px}.list .shelf button{width:46px;min-height:44px;padding:0;text-align:center}
 input,select,textarea{width:100%;min-height:48px;padding:10px 12px;border:0;border-radius:13px;background:var(--well);box-shadow:var(--wellIn)}
 @media(prefers-color-scheme:light){input,select,textarea{background:#eef0ec}}
 label{display:block;margin-top:14px;font-size:15px;color:var(--iron2)}label>*{margin-top:4px;color:var(--iron);font-size:17px}
@@ -121,8 +121,9 @@ function valid(d){return d&&typeof d.name==='string'&&d.name.trim()&&Object.hasO
 function total(d){return d.items.reduce((a,i)=>a+i.ml,0)}
 function LISTS(){return[['fav','Favorites'],['party','Party drinks'],['slow','Slow drinks']].map(([id,name])=>({id,name,ids:[]}))}
 function cleanGlasses(a){return Array.isArray(a)?a.filter(x=>typeof x==='string'):[]}
+function cleanHard(a){return a==='big'||a==='spin'?a:''}
 function cleanLists(a){return Array.isArray(a)?a.filter(l=>l&&typeof l.id==='string'&&typeof l.name==='string'&&Array.isArray(l.ids)).map(l=>({id:l.id,name:l.name.slice(0,40),ids:l.ids.map(String)})):LISTS()}
-function load(){try{const a=JSON.parse(localStorage.getItem(KEY));if(a&&Array.isArray(a.mine)&&Array.isArray(a.gone))return{mine:a.mine.filter(valid),gone:a.gone.map(String),bar:Array.isArray(a.bar)?a.bar.filter(x=>typeof x==='string'&&x.trim()):[],lists:cleanLists(a.lists),glasses:cleanGlasses(a.glasses)}}catch{/* Never let a bad read lead to saving over someone's drinks. */try{const raw=localStorage.getItem(KEY);if(raw)localStorage.setItem(KEY+'-rescued',raw)}catch{}}return{mine:[],gone:[],bar:[],lists:LISTS(),glasses:[]}}
+function load(){try{const a=JSON.parse(localStorage.getItem(KEY));if(a&&Array.isArray(a.mine)&&Array.isArray(a.gone))return{mine:a.mine.filter(valid),gone:a.gone.map(String),bar:Array.isArray(a.bar)?a.bar.filter(x=>typeof x==='string'&&x.trim()):[],lists:cleanLists(a.lists),glasses:cleanGlasses(a.glasses),hard:cleanHard(a.hard)}}catch{/* Never let a bad read lead to saving over someone's drinks. */try{const raw=localStorage.getItem(KEY);if(raw)localStorage.setItem(KEY+'-rescued',raw)}catch{}}return{mine:[],gone:[],bar:[],lists:LISTS(),glasses:[],hard:''}}
 function merge(){const m=new Map(own.mine.map(d=>[d.id,d])),gone=new Set(own.gone),all=base.filter(d=>!gone.has(d.id)&&!m.has(d.id)).concat(own.mine).map(complete);return all.sort((a,b)=>a.name.localeCompare(b.name))}
 function keepOwn(next){try{localStorage.setItem(KEY,JSON.stringify(next))}catch{return false}own=next;drinks=merge();return true}
 const same=t=>t.toLowerCase().replace(/^the /,'').replace(/[^a-z0-9]/g,'')||t.trim().toLowerCase();
@@ -174,7 +175,7 @@ function lost(){link=null;wanted=false;status('Shaker disconnected');
   if(run&&!run.over)finish(run.kind==='mix'?'Connection lost. If the motor is running, use the shaker’s power button.':'Connection lost. The drink was not finished.');draw()}
 function demo(){let t=[],later=(ms,m)=>t.push(setTimeout(()=>hear(m),ms));
   link={demo:true,close(){t.forEach(clearTimeout);lost()},async send(c){const f=c.split(',').map(Number);
-    if(f[0]===202){t.forEach(clearTimeout);t=[];later(80,'202,401');later(120,'222,224,'+Array(14).fill('0.00')+',d');later(160,'200,401');return}
+    if(f[0]===215||f[0]===216)return;if(f[0]===202){t.forEach(clearTimeout);t=[];later(80,'202,401');later(120,'222,224,'+Array(14).fill('0.00')+',d');later(160,'200,401');return}
     later(100,'217,401');const list=f.slice(1).filter(Boolean);later(300,'218,0,405');if(f[0]!==206)return;
     list.forEach((ml,i)=>{const at=1200*(i+1);later(at,'231,'+(ml+.4).toFixed(2));later(at+20,`218,${i},401`);if(i<list.length-1)later(at+40,`218,${i+1},405`)});
     const end=1200*list.length+400;later(end,'218,401');later(end+60,'222,209,'+list.map(m=>(m+.4).toFixed(2))+',d');later(end+90,'200,401')}};
@@ -381,9 +382,9 @@ async function byLink(u){const url=new URL(u);url.hash='';
 /* ---- drink in progress ---- */
 function begin(kind,drink,code,list,more={}){
   run={kind,drink,step:-1,from:0,got:[],stage:'all',over:false,...more,text:kind==='mix'?'Starting the motor…':'Starting…'};
-  const r=run;go('run');
+  const r=run;go(more.page||'run');
   r.quiet=setTimeout(()=>{if(run===r&&r.step<0&&!r.over)stop('The shaker did not start. Check that it is on and standing flat.')},8000);
-  send(frame(code,list)).catch(()=>{if(run===r)finish('Could not reach the shaker. If the motor is running, use its power button.')});
+  send(r.spin?'215':frame(code,list)).catch(()=>{if(run===r)finish('Could not reach the shaker. If the motor is running, use its power button.')});
 }
 /* A drink that gets mixed and has fizz is poured in two goes: everything still, mix with the lid on, then the fizz. */
 const firstStage=d=>twoPours(d)?'still':'all',lates=d=>d.items.filter(late);
@@ -397,7 +398,9 @@ const fizzIn=r=>r.stage!=='still'&&hasFizz(r.drink);
 let lock=null;
 async function awake(){const r=run;try{const l=await navigator.wakeLock?.request('screen');if(l){if(run===r&&!r.over)lock=l;else l.release()}}catch{}}
 const FAST='200',BURST=1000;
-function startMix(d,secs,mix=run?.mix||d.mix){const{stage='all',got=[]}=run||{},gentle=stage!=='still'&&hasFizz(d)&&mix==='slow',code=MIX[mix][1];begin('mix',d,gentle?code:FAST,[30],{stage,got});run.mix=mix;run.left=secs;awake();if(code!==FAST&&!gentle)run.burst={code}}
+/* Hard can start the motor three ways. '' is 200 with 30, 'big' is 200 with 100 as in the Android app, 'spin' is its manual spin, 215 to start and 216 to stop. */
+function startMix(d,secs,mix=run?.mix||d.mix,as=own.hard){const{stage='all',got=[]}=run||{},gentle=stage!=='still'&&hasFizz(d)&&mix==='slow',code=MIX[mix][1];const hard=mix==='fast'?as:'',page=view.name==='spin'?'spin':'run';
+  begin('mix',d,gentle?code:FAST,[hard==='big'?100:30],{stage,got,page,as,spin:hard==='spin'});run.mix=mix;run.left=secs;awake();if(hard==='spin'){const r=run;r.quiet=(clearTimeout(r.quiet),setTimeout(()=>{if(run===r&&!r.over&&!r.stopping){countDown(r);draw()}},1000))}if(code!==FAST&&!gentle)run.burst={code}}
 function burstOver(r){r.ack=setTimeout(()=>{if(run!==r||r.over||r.stopping)return;r.burst.ending=true;send('202').catch(()=>{});
   r.quiet=setTimeout(()=>{if(run===r&&!r.over)stop('The shaker did not switch speed, so mixing was stopped.')},4000)},BURST)}
 function realSpeed(r){clearTimeout(r.quiet);const code=r.burst.code;r.burst=null;r.step=-1;
@@ -408,13 +411,14 @@ function countDown(r){if(r.tick)return;const show=()=>r.text='Mixing, '+r.left+'
 function finish(text,ok=false){if(!run)return;lock?.release?.();lock=null;run.over=true;run.ok=ok;run.text=text;clearTimeout(run.quiet);clearInterval(run.tick);clearTimeout(run.ack);draw()}
 /* A stop only counts once the shaker answers 202,401. */
 function stop(text,ok=false){const r=run;if(!r||r.over||r.stopping)return;r.stopping={text,ok};clearInterval(r.tick);clearTimeout(r.quiet);r.text='Stopping…';draw();
-  let tries=0;const again=()=>{if(run!==r||r.over)return;if(tries++>=3)return finish('The shaker did not confirm the stop. If the motor is running, use its power button.');
-    send('202').catch(()=>{});r.ack=setTimeout(again,1200)};again()}
+  let tries=0;const again=()=>{if(run!==r||r.over)return;if(tries++>=3)return r.spun?finish(text,ok):finish('The shaker did not confirm the stop. If the motor is running, use its power button.');
+    if(r.spin)send('216').catch(()=>{});send('202').catch(()=>{});r.ack=setTimeout(again,1200)};again()}
 async function cancelRun(text){if(!run||run.over)return;stop(text);const r=run;for(let i=0;i<40&&!r.over;i++)await new Promise(f=>setTimeout(f,100))}
 function hear(t){t=t.trim();if(!t)return;heardAt++;note('SHAKER '+t);const r=run;if(!r||r.over)return;
   if(t==='202,401'&&r.stopping)return finish(r.stopping.text,r.stopping.ok);
   if(t==='202,409')return finish('Cancelled at the shaker.');
-  if(r.stopping)return;
+  if(r.stopping){if(/^216\b/.test(t))r.spun=true;return}
+  if(r.spin)return;
   if(r.burst){if(/^218,\d+,405$/.test(t)&&!r.burst.ending&&r.step<0){r.step=0;clearTimeout(r.quiet);burstOver(r)}else if(t==='200,401'&&r.burst.ending)realSpeed(r);return}
   let m;
   if(t==='217,402'||t==='219,405'){r.text='Put the shaker back on a flat surface';}
@@ -601,7 +605,7 @@ run(){const mixer=(r,d)=>{const fizz=fizzIn(r),plan=fizz||d.mix==='none'?'slow':
     return h('div',{},h('p',{},!fizz?'Put the lid on first.':'This has something fizzy in it. Rest the lid on loosely so pressure can escape, and keep your hands clear.'+(now==='slow'?'':' '+MIX[now][0]+' will make it foam, so start with 5 seconds.')),
       h('p',{className:'soft',id:'speed'},'Speed. Suggested: '+MIX[plan][0]),
       h('div',{className:'chips three',role:'group','aria-labelledby':'speed'},['slow','medium','fast'].map(k=>h('button',{'aria-pressed':String(k===now),onclick:()=>{r.mix=k;draw()}},MIX[k][0]))),
-      h('div',{className:'times'},[5,10,15,30].map(s=>h('button',{className:'go',disabled:!link,onclick:()=>startMix(d,s,now)},verb+' '+s+' s'))))};
+      h('div',{className:'times'},[5,10,15,30].map(s=>h('button',{className:'go',disabled:!link,onclick:()=>startMix(d,s,now)},verb+' '+s+' s'))),h('button',{className:'lea wide',onclick:()=>go('spin',{back:r})},'Too weak? Find the strongest spin'))};
   const r=run,d=r.drink,busy=!r.over,rest=joined(lates(d).map(i=>i.name)).toLowerCase(),mixed=r.kind==='mix';
   const more=()=>h('div',{},mixed?h('p',{},'Take the lid off, then pour the last part.'):h('p',{},'Mix this first, before the '+rest+' goes in.'));
   const pourRest=()=>h('button',{className:mixed||r.stage==='rest'?'go wide':'wide',disabled:!link,onclick:()=>startRest(d,r.got)},mixed||r.stage==='rest'?'Pour the '+rest:'Skip mixing and pour the '+rest);
@@ -616,6 +620,16 @@ run(){const mixer=(r,d)=>{const fizz=fizzIn(r),plan=fizz||d.mix==='none'?'slow':
     !busy&&r.ok&&mixed&&d.later?.length>0&&h('p',{},'Still to add: '+joined(d.later.map(i=>oz(i.ml)+' '+i.name.toLowerCase()))+(d.x>1?', or '+joined(d.later.map(i=>oz(i.each)))+' in each drink':'')+'.'),
     !busy&&serveCard(d.src||d),!busy&&stepList(d.src||d),
     !busy&&h('button',{className:'wide',onclick:()=>{run=null;batch=null;go('list')}},'Done')]},
+spin(){const water={id:'spin-test',name:'Spin test',mix:'fast',note:'',full:true,items:[{name:'Water',ml:30}]},r=run?.page==='spin'?run:null,busy=!!r&&!r.over;
+  const back=()=>{const b=view.back;run=b||null;b?go('run'):go('more')},tests=[['','A','The Hard you have been using'],['big','B','Fast, asking for more'],['spin','C','The shaker’s own spin command']];
+  return[!busy&&h('button',{onclick:back},'Back'),h('h1',{},'Find the strongest spin'),h('p',{},'Charge the shaker first. Put 8 oz of water in it and put the lid on. Run each test, then pick the strongest.'),
+    r&&h('div',{className:'msg',role:'status'},r.text),busy&&h('button',{className:'stop wide',disabled:!!r.stopping,onclick:()=>stop('Stopped')},'Stop'),
+    !link&&h('p',{className:'soft'},'Connect the shaker at the top to run these.'),
+    h('ul',{className:'list'},tests.map(([k,n,t])=>h('li',{className:'card'},h('p',{},h('b',{},'Test '+n),h('small',{},t)),
+      h('div',{className:'row'},h('button',{className:'go','aria-label':'Run test '+n,disabled:!link||busy,onclick:()=>{const b=view.back;startMix(water,5,'fast',k);view.back=b}},'Run 5 s'),
+        h('button',{'aria-pressed':String(own.hard===k),'aria-label':'Use '+n+' for Hard',disabled:busy,onclick:()=>{keepOwn({...own,hard:k});draw()}},own.hard===k?'✓ Hard uses this':'Use for Hard'))))),
+    h('p',{className:'soft'},'If none is strong, tap Copy the log and paste it to Claude.'),
+    h('button',{className:'lea wide',disabled:busy,onclick:async e=>{const b=e.currentTarget;try{await navigator.clipboard.writeText(lines.join('\n'));b.textContent='Copied'}catch{b.textContent='Could not copy. The log is under Backup.'}}},'Copy the log')]},
 bar(){const t=h('textarea',{rows:3,placeholder:'White rum, bourbon, lime juice','aria-label':'Bottles to add'}),m=h('p',{role:'status'},view.msg||'');
   const have=shelf(),need=new Map();if(own.bar.length)drinks.forEach(d=>{const x=missing(d,have);if(x.length===1){const k=kind(x[0]).key,e=need.get(k)||{name:x[0],n:0};e.n++;if(x[0].length<e.name.length)e.name=x[0];need.set(k,e)}});
   const buy=[...need.values()].sort((a,b)=>b.n-a.n).slice(0,8),can=own.bar.length?drinks.filter(d=>!missing(d,have).length).length:0;
@@ -678,8 +692,8 @@ more(){const t=h('textarea',{rows:6,value:JSON.stringify(own),'aria-label':'Back
   return[h('button',{onclick:()=>go('list')},'All drinks'),h('h1',{},'Backup'),
     h('p',{className:'soft'},'Drinks you add or change are saved only on this phone. Copy this text somewhere safe, or paste a backup over it and restore. Your own pictures are not in this text, so keep the originals.'),t,
     h('div',{className:'row',style:'margin-top:10px'},h('button',{onclick:async()=>{try{await navigator.clipboard.writeText(t.value);m.textContent='Copied'}catch{t.select();m.textContent='Selected. Now copy it.'}}},'Copy'),
-      h('button',{onclick:()=>{try{const a=JSON.parse(t.value);if(!Array.isArray(a?.mine)||!Array.isArray(a.gone)||!a.mine.every(d=>valid(d)&&typeof d.id==='string'))throw 0;const mine=a.mine.map(d=>({id:d.id,name:d.name,mix:d.mix,note:String(d.note||''),...(d.full===true?{full:true}:{}),...own2(d),items:d.items.map(({name,ml,top,about})=>({name,ml,...(top===true?{top}:{}),...(about===true?{about}:{})}))}));if(!keepOwn({mine,gone:a.gone.map(String),bar:Array.isArray(a.bar)?a.bar.filter(x=>typeof x==='string'&&x.trim()):[],lists:cleanLists(a.lists),glasses:cleanGlasses(a.glasses)}))throw 0;m.textContent='Restored your '+mine.length+' drinks, your bar and your lists'}catch{m.textContent='That is not a complete backup, so nothing changed.'}}},'Restore')),m,
-    h('p',{},h('a',{href:'drinks-credits.txt',style:'color:var(--text)'},'Where the drinks and stories come from')),h('h2',{},'Shaker log'),h('div',{id:'log'},lines.join('\n')||'Nothing yet')]}
+      h('button',{onclick:()=>{try{const a=JSON.parse(t.value);if(!Array.isArray(a?.mine)||!Array.isArray(a.gone)||!a.mine.every(d=>valid(d)&&typeof d.id==='string'))throw 0;const mine=a.mine.map(d=>({id:d.id,name:d.name,mix:d.mix,note:String(d.note||''),...(d.full===true?{full:true}:{}),...own2(d),items:d.items.map(({name,ml,top,about})=>({name,ml,...(top===true?{top}:{}),...(about===true?{about}:{})}))}));if(!keepOwn({mine,gone:a.gone.map(String),bar:Array.isArray(a.bar)?a.bar.filter(x=>typeof x==='string'&&x.trim()):[],lists:cleanLists(a.lists),glasses:cleanGlasses(a.glasses),hard:cleanHard(a.hard)}))throw 0;m.textContent='Restored your '+mine.length+' drinks, your bar and your lists'}catch{m.textContent='That is not a complete backup, so nothing changed.'}}},'Restore')),m,
+    h('p',{},h('a',{href:'drinks-credits.txt',style:'color:var(--text)'},'Where the drinks and stories come from')),h('button',{className:'lea wide',onclick:()=>go('spin')},'Find the strongest spin'),h('h2',{},'Shaker log'),h('div',{id:'log'},lines.join('\n')||'Nothing yet')]}
 };
 function draw(){app.replaceChildren(...screens[view.name]().filter(Boolean));$('bar').inert=!!(run&&!run.over)}
 $('connect').onclick=connect;drinks=merge();draw();library().then(loadStories);loadPhotos();
