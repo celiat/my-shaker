@@ -412,8 +412,8 @@ let lock=null;
 async function awake(){const r=run;try{const l=await navigator.wakeLock?.request('screen');if(l){if(run===r&&!r.over)lock=l;else l.release()}}catch{}}
 const FAST='200',BURST=1000;
 /* Hard can start the motor three ways. '' is 200 with 30, 'big' is 200 with 100 as in the Android app, 'spin' is its manual spin, 215 to start and 216 to stop. */
-function startMix(d,secs,mix=run?.mix||d.mix,as=own.hard){const{stage='all',got=[],did={}}=run||{},gentle=stage!=='still'&&hasFizz(d)&&mix==='slow',code=MIX[mix][1];const hard=mix==='fast'?as:'',page=view.name==='spin'?'spin':'run';
-  begin('mix',d,gentle?code:FAST,[hard==='big'?100:30],{stage,got,page,as,spin:hard==='spin',did,secs,sheet:page==='run'||null});run.mix=mix;run.left=secs;awake();if(hard==='spin'){const r=run;r.quiet=(clearTimeout(r.quiet),setTimeout(()=>{if(run===r&&!r.over&&!r.stopping){countDown(r);draw()}},1000))}if(code!==FAST&&!gentle)run.burst={code}}
+function startMix(d,secs,mix=run?.mix||d.mix,as=own.hard){const{stage='all',got=[],did={}}=run||{},code=MIX[mix][1];const hard=mix==='fast'?as:'',page=view.name==='spin'?'spin':'run';
+  begin('mix',d,FAST,[hard==='big'?100:30],{stage,got,page,as,spin:hard==='spin',did,secs,sheet:page==='run'||null});run.mix=mix;run.left=secs;awake();if(hard==='spin'){const r=run;r.quiet=(clearTimeout(r.quiet),setTimeout(()=>{if(run===r&&!r.over&&!r.stopping){countDown(r);draw()}},1000))}if(code!==FAST)run.burst={code}/* Every speed but Hard needs the kick, fizzy or not: without it the blades stall. */}
 function burstOver(r){r.ack=setTimeout(()=>{if(run!==r||r.over||r.stopping)return;r.burst.ending=true;send('202').catch(()=>{});
   r.quiet=setTimeout(()=>{if(run===r&&!r.over)stop('The shaker did not switch speed, so mixing was stopped.')},4000)},BURST)}
 function realSpeed(r){clearTimeout(r.quiet);const code=r.burst.code;r.burst=null;r.step=-1;
@@ -614,8 +614,8 @@ drink(){const d=drinks.find(x=>x.id===view.id);if(!d)return screens.list();const
   return[h('button',{onclick:()=>go('list')},cur()?cur().name:'All drinks'),pic(d,'stage'),plate(d,d.name),storyBox(d),
     h('div',{className:'chips',role:'group','aria-label':'Put this drink in a list'},own.lists.map(l=>h('button',{'aria-pressed':String(inList(l,d)),onclick:()=>{toggle(l,d);draw()}},(inList(l,d)?'✓ ':'+ ')+l.name))),
     start,h('div',{className:'count',role:'group','aria-label':'How many drinks'},chips,num),panel,photoTools(d)]},
-run(){const mixer=(r,d)=>{const fizz=fizzIn(r),plan=fizz||d.mix==='none'?'slow':d.mix,now=r.mix||plan,verb=now==='slow'?'Stir':'Mix';
-    return h('div',{},h('p',{},!fizz?'Put the lid on first.':'This has something fizzy in it. Rest the lid on loosely so pressure can escape, and keep your hands clear.'+(now==='slow'?'':' '+MIX[now][0]+' will make it foam, so start with 5 seconds.')),
+run(){const mixer=(r,d)=>{const fizz=fizzIn(r),plan=fizz?'medium':d.mix==='none'?'slow':d.mix,now=r.mix||plan,verb=now==='slow'||fizz&&now==='medium'?'Stir':'Mix';
+    return h('div',{},h('p',{},!fizz?'Put the lid on first.':'This has something fizzy in it. Rest the lid on loosely so pressure can escape, and keep your hands clear.'+' Start with 5 seconds'+(now==='fast'?', because Hard will make it foam.':'.')),
       h('p',{className:'soft',id:'speed'},'Speed. Suggested: '+MIX[plan][0]),
       h('div',{className:'chips three',role:'group','aria-labelledby':'speed'},['slow','medium','fast'].map(k=>h('button',{'aria-pressed':String(k===now),onclick:()=>{r.mix=k;draw()}},MIX[k][0]))),
       h('div',{className:'times'},[5,10,15,30].map(s=>h('button',{className:'go',disabled:!link,onclick:()=>startMix(d,s,now)},verb+' '+s+' s'))),h('button',{className:'lea wide',onclick:()=>go('spin',{back:r})},'Too weak? Find the strongest spin'))};
