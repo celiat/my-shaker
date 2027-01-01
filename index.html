@@ -128,7 +128,7 @@ const START=[
 /* Built-in drinks come from START and drinks.json. The phone stores only what was added, changed or removed,
    so a newer drinks.json never overwrites someone's own drinks. */
 /* Keep in step with version.txt. The phone may hold an old copy of this page, so the app asks for the newest number itself. */
-const VERSION='2027-01-01.5';
+const VERSION='2027-01-01.6';
 const KEY='my-shaker-v2';
 let base=START,own=load(),drinks=[],device=null,link=null,wanted=false,run=null,view={name:'list'},find='',show='all',list='',glass='',lines=[];
 const app=document.getElementById('app'),$=id=>document.getElementById(id);
@@ -508,13 +508,13 @@ async function loadStories(){try{const a=await(await fetch('stories.json')).json
 function storyOf(d){const k=String(d.id||'').replace(/^l-/,'');return Object.hasOwn(stories,k)?stories[k]:{}}
 function asWritten(d){if(!own.mine.some(x=>x.id===d.id))return true;const b=base.find(x=>x.id===d.id);if(!b)return false;const c=complete(b),k=x=>x.note+'|'+x.items.map(i=>i.name).join();return k(c)===k(d)}
 const sentences=t=>{const out=[];for(const x of(t||'').match(/.+?(?:[.!?][”"')]*(?=\s|$)|$)\s*/g)||[]){if(out.length&&/\b(?:St|Mr|Mrs|Dr|oz|approx|\d)\.\s*$/.test(out.at(-1)))out[out.length-1]+=x;else out.push(x)}return out.map(x=>x.trim()).filter(Boolean)};
-const PROPER=/^(?:Angost|Angust|Campari|Scotch|Cynar|Cointreau|Aperol|Demerara|Irish|Jamaican|Bénéd|Peychaud|Islay|Suze|Italicus|Fernet|Cocchi|Lillet|Grand|Gran |Drambuie|Tabasco|Strega|Pernod|Sprite|Galliano|Worcest|Tennessee|Licor|Tajín|Japanese|Pedro|Coke|Coca|Swedish|Boker|Punt|Old |Canadian|Malört|Luxardo|Schweppes|Génépy|Midori|Riga|Persian|Kirby|French|Mexican|Pimm|Donn|Thai|Dubonnet|Amargo-V|Becherovka|Salers|Clamato|Bigallet|Tattersall|Fresno|Anjou|Coors|Louis|Molson|Domaine|Yakult|Club-M|Cheerw|Underberg|Amarula|Safari|Sriracha|Oloroso|Amontillado|Palo)/;
+const PROPER=/^(?:Nick|Collins|Angost|Angust|Campari|Scotch|Cynar|Cointreau|Aperol|Demerara|Irish|Jamaican|Bénéd|Peychaud|Islay|Suze|Italicus|Fernet|Cocchi|Lillet|Grand|Gran |Drambuie|Tabasco|Strega|Pernod|Sprite|Galliano|Worcest|Tennessee|Licor|Tajín|Japanese|Pedro|Coke|Coca|Swedish|Boker|Punt|Old |Canadian|Malört|Luxardo|Schweppes|Génépy|Midori|Riga|Persian|Kirby|French|Mexican|Pimm|Donn|Thai|Dubonnet|Amargo-V|Becherovka|Salers|Clamato|Bigallet|Tattersall|Fresno|Anjou|Coors|Louis|Molson|Domaine|Yakult|Club-M|Cheerw|Underberg|Amarula|Safari|Sriracha|Oloroso|Amontillado|Palo)/;
 /* A garnish or story typed by the person. An empty one means they cleared it. */
 const own2=d=>({...(typeof d.garnish==='string'?{garnish:d.garnish.trim()}:{}),...(typeof d.about==='string'&&d.about.trim()?{about:d.about.trim()}:{})});
 const lower=t=>/^[A-Z][a-zé]/.test(t)&&!PROPER.test(t)?t[0].toLowerCase()+t.slice(1).replace(/\b(?:Cherry|Cherries|Peel|Twist|Wheel|Wedge|Slice|Leaf)\b/g,x=>x.toLowerCase()):t;
 function garnishOf(d){if(typeof d.garnish==='string')return d.garnish;const s=storyOf(d),t=(asWritten(d)&&s.garnish)||'';if(t)return t;
   const m=/(?:garnish(?:ed)?|decorate[d]?)(?: the (?:glass|drink|rim))?(?: with)?:? ([^.;]+)/i.exec(d.note+' '+(asWritten(d)?(s.steps||[]).join(' '):''))||/with (?:an? )?((?:orange|lemon|lime|grapefruit) (?:peel|twist|wheel|wedge|slice))/i.exec(d.note);
-  const g=m?m[1].replace(/^(?:an? |the |some )/i,'').trim():'';return g&&!/^(and|if|as)\b/.test(g)?g[0].toUpperCase()+g.slice(1):''}
+  const g=m?m[1].replace(/,? (?:and|then) (?:serve|enjoy).*$/i,'').replace(/^(?:an? |the |some )/i,'').trim():'';return g&&!/^(and|if|as)\b/.test(g)?g[0].toUpperCase()+g.slice(1):''}
 const SHAKE='one at a time. The lights show you when to stop.';
 function stepsOf(d){const s=storyOf(d),src=asWritten(d)&&s.steps?.length?s.steps:sentences(d.note),mine=src===s.steps,still=d.items.filter(i=>!late(i)),last=lates(d),g=garnishOf(d),x=extras(d);
   const names=l=>joined(l.map(i=>lower(i.name))),first='Pour the '+names(still.length?still:d.items)+' into the shaker'+(d.items.length>1?', '+SHAKE:'. The lights show you when to stop.');let l=src.filter(t=>!/^(?:gather|serve and enjoy|enjoy)\b/i.test(t)),tips=[];
@@ -546,6 +546,11 @@ function iceOf(d){const t=((asWritten(d)&&storyOf(d).steps||[]).join(' ')+' '+d.
 const ICON={g:'M12 3C7 3 4 7 4 12s4 9 8 9 8-4 8-9M12 3v9M12 12l6.5-5M12 12l-6 5M15 3.6c2.8 1 4.6 3.4 5 6.4',i:'M4 8l8-5 8 5v8l-8 5-8-5zM4 8l8 5 8-5M12 13v8'};
 const fact=(k,t,s)=>{const e=h('p',{className:'fact'});e.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="'+ICON[k]+'"/></svg>';e.append(h('span',{},t,s&&h('small',{},s)));return e};
 function serveCard(d){const g=garnishOf(d),[i,where]=iceOf(d);return h('div',{className:'card'},fact('g','Garnish: '+(g?lower(g):'none listed')),serveIn(d),fact('i','Ice: '+lower(i),where))}
+/* The closing message says it all: which glass, ice or not, what is left to add, and the garnish. It names a glass the person owns when they don't have the recipe's. */
+function finished(d){const o=d.src||d,mine=own.glasses,cup=cupFor(o).cup,swap=mine.length&&!mine.includes(cup[0])?cup[4].find(g=>mine.includes(g)):null,name=lower(CUP.get(swap||cup[0])[1]),n=Math.ceil(d.x||1),[ice,where]=iceOf(o);
+  const glass=n>1?n+' '+(/glass$/.test(name)?name+'es':name+'s'):(/^[aeiou]/i.test(name)?'an ':'a ')+name,over=where==='In the glass'?' over '+lower(ice):/^No ice/.test(ice)?', no ice':'';
+  const g=garnishOf(o).replace(/\.$/,''),add=(d.later||[]).map(i=>lower(i.name));
+  return'Drink mixed. Pour it into '+glass+over+(add.length?', then add the '+joined(add):'')+'.'+(!g?' Enjoy.':g.length>70?' Now add the garnish listed below.':' Now garnish: '+lower(g)+'.')}
 function stepList(d){const{l,more}=stepsOf(d);return h('div',{},h('h2',{},'Steps'),h('ol',{className:'steps'},l.map((t,k)=>h('li',{},h('i',{'aria-hidden':'true'},String(k+1)),h('span',{},t)))),more&&h('p',{className:'soft'},more))}
 /* Wikipedia's own words, read live and credited. Only for drinks matched by hand to an article. */
 const wiki=new Map();
@@ -627,7 +632,7 @@ run(){const mixer=(r,d)=>{const fizz=fizzIn(r),plan=fizz?'medium':d.mix==='none'
       :[h('h2',{},'Mix'),!r.ok&&h('div',{className:'msg',role:'status'},r.text),mixer(r,d),h('button',{className:'wide',onclick:()=>{view.sheet=false;draw()}},'Close')];$('sheet').replaceChildren(...box.filter(Boolean))}
   /* The mix sits where it happens: before anything fizzy, or after the last pour. */
   /* The last Done: what to do with the finished drink. */
-  const fin=()=>{const o=d.src||d,g=garnishOf(o).replace(/\.$/,''),add=(d.later||[]).map(i=>lower(i.name));r.fin=true;r.ok=true;r.text='Drink mixed. Pour it into your glass'+(add.length?', add the '+joined(add):'')+(!g?' and enjoy.':g.length>70?', then add the garnish listed below.':'. Now garnish: '+lower(g)+'.');draw()};
+  const fin=()=>{r.fin=true;r.ok=true;r.text=finished(d);draw()};
   const mixRow=key=>{const on=ready&&r.stage===key,word=key==='rest'||fizzIn({...r,stage:key,drink:d})||d.mix==='none'?'Stir':'Mix',ask=on&&key==='still',note=did[key]?on&&!r.fin?'Lid off, tap Done':did[key]+' seconds':key==='still'?(on?'Lid on. The '+rest+' goes in after':'Before the '+rest):on&&!r.fin?'If you want to':r.fin?'Skipped':'After the last pour';
     return h('li',{className:'ing mix'+(did[key]?' done':on&&!r.fin?' now':'')},h('i',{},did[key]?'✓':'≈'),h('span',{},did[key]?'Mixed':word,h('small',{},note)),on?h('span',{className:'acts'},h('button',{className:'do'+(did[key]||r.fin?' alt':''),disabled:!link,onclick:()=>{view.sheet=true;draw();$('sheet').focus({preventScroll:true})}},did[key]?'Again':word),ask&&h('button',{className:'do'+(did[key]?'':' alt'),'aria-label':(did[key]?'Done, pour the ':'Skip mixing and pour the ')+rest,disabled:!link,onclick:()=>startRest(d,r.got)},did[key]?'Done':'Skip'),on&&!ask&&!r.fin&&h('button',{className:'do'+(did[key]?'':' alt'),'aria-label':'Done, finish the drink',onclick:fin},'Done')):h('span',{}))};
   const again=!busy&&two&&!r.ok&&r.stage==='rest'&&r.kind==='pour'?d.items.length-lates(d).length:-1;
