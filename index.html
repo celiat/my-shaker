@@ -87,10 +87,20 @@ label{display:block;margin-top:14px;font-size:15px;color:var(--iron2)}label>*{ma
 details.more{margin:12px 0}details.more summary{min-height:48px;display:flex;align-items:center;justify-content:center;border-radius:13px;font-weight:700;cursor:pointer;list-style:none}details.more summary::-webkit-details-marker{display:none}
 .times{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .msg{color:#121516;text-shadow:0 1px 0 #ffffff59;border-radius:16px;padding:17px 18px;font:800 29px/1.05 var(--display);margin:14px 0;background:linear-gradient(#ffffff47,#fff0 50%,#0000001a),var(--brush),linear-gradient(98deg,#e2c01f,#f8e05a 30%,#eccb2c 55%,#f7de55 82%,#dfbd1d);background-size:auto,360px 120px,auto;box-shadow:inset 0 1.5px 0 #ffffffb3,inset 0 -2px 1px #0005,var(--drop)}
+/* The mix step in a list, and the panel that slides up for it. */
+.ing.mix{grid-template-columns:32px minmax(0,1fr) auto;min-height:60px;background:linear-gradient(#ffffff12,#00000026),#43332d}.ing.mix.now{background:linear-gradient(#ffffff1a,#0002),#1d4f4a}
+.ing .do{width:auto;min-width:104px;min-height:48px;padding:0 18px;border:1px solid #0b4f49;border-radius:12px;color:var(--goInk);text-shadow:0 1px 0 #ffffff59;font:800 22px/1 var(--display);background:linear-gradient(#ffffff38,#ffffff12 48%,#fff0 49%),linear-gradient(var(--go1),var(--go2) 46%,var(--go3) 56%,var(--go2) 78%,var(--go4));box-shadow:inset 0 1.5px 0 #ffffffb3,inset 0 -1.5px 0 #ffffff59,var(--drop)}
+.ing .do:active{box-shadow:inset 0 3px 7px #000a}
+#veil{position:fixed;inset:0;z-index:8;background:#000a;visibility:hidden;opacity:0}
+#sheet{position:fixed;inset:auto 0 0;z-index:9;max-width:540px;max-height:88vh;overflow:auto;margin:auto;padding:12px 16px calc(18px + env(safe-area-inset-bottom));border-radius:22px 22px 0 0;background:linear-gradient(var(--card1),var(--card2));box-shadow:inset 0 1px 0 #ffffff59,0 -8px 30px #000b;transform:translateY(105%);visibility:hidden}
+#sheet.open{transform:none;visibility:visible}#veil.open{visibility:visible;opacity:1}
+#sheet h2{margin:8px 0 4px;font-size:32px}#sheet:focus{outline:0}
+@media(prefers-reduced-motion:no-preference){#sheet{transition:transform .25s ease-out,visibility 0s .25s}#sheet.open{transition:transform .25s ease-out}}
 #log{white-space:pre-wrap;overflow-wrap:anywhere;font:13px/1.5 ui-monospace,monospace;max-height:220px;overflow:auto}
 </style></head><body>
 <div id="bar"><div><span id="status" role="status">Not connected</span><button id="connect">Connect</button></div></div>
 <main id="app"></main>
+<div id="veil"></div><section id="sheet" role="dialog" aria-modal="true" aria-label="Mix the drink" tabindex="-1" inert></section>
 <script>
 'use strict';
 /* Shaker commands: see shaker-pro-protocol.md. 206 = pour with motor off, 202 = cancel and stop.
@@ -382,14 +392,14 @@ async function byLink(u){const url=new URL(u);url.hash='';
 /* ---- drink in progress ---- */
 function begin(kind,drink,code,list,more={}){
   run={kind,drink,step:-1,from:0,got:[],stage:'all',over:false,...more,text:kind==='mix'?'Starting the motor…':'Starting…'};
-  const r=run;go(more.page||'run');
+  const r=run;if(more.sheet){view={name:'run',sheet:true};draw()}else go(more.page||'run');
   r.quiet=setTimeout(()=>{if(run===r&&r.step<0&&!r.over)stop('The shaker did not start. Check that it is on and standing flat.')},8000);
   send(r.spin?'215':frame(code,list)).catch(()=>{if(run===r)finish('Could not reach the shaker. If the motor is running, use its power button.')});
 }
 /* A drink that gets mixed and has fizz is poured in two goes: everything still, mix with the lid on, then the fizz. */
 const firstStage=d=>twoPours(d)?'still':'all',lates=d=>d.items.filter(late);
 const startPour=d=>begin('pour',d,'206',(twoPours(d)?d.items.filter(i=>!late(i)):d.items).map(i=>i.ml),{stage:firstStage(d)});
-const startRest=(d,got)=>{const from=d.items.length-lates(d).length;begin('pour',d,'206',lates(d).map(i=>i.ml),{stage:'rest',from,got:got.slice(0,from)})};
+const startRest=(d,got)=>{const from=d.items.length-lates(d).length;begin('pour',d,'206',lates(d).map(i=>i.ml),{stage:'rest',from,got:got.slice(0,from),did:run?.did})};
 const fizzIn=r=>r.stage!=='still'&&hasFizz(r.drink);
 /* The shaker spends about 2 s on checks before the motor runs, so the countdown starts at its 218 reply. */
 /* The blades can stick from rest at slow and medium, so those start with a short burst on fast:
@@ -399,8 +409,8 @@ let lock=null;
 async function awake(){const r=run;try{const l=await navigator.wakeLock?.request('screen');if(l){if(run===r&&!r.over)lock=l;else l.release()}}catch{}}
 const FAST='200',BURST=1000;
 /* Hard can start the motor three ways. '' is 200 with 30, 'big' is 200 with 100 as in the Android app, 'spin' is its manual spin, 215 to start and 216 to stop. */
-function startMix(d,secs,mix=run?.mix||d.mix,as=own.hard){const{stage='all',got=[]}=run||{},gentle=stage!=='still'&&hasFizz(d)&&mix==='slow',code=MIX[mix][1];const hard=mix==='fast'?as:'',page=view.name==='spin'?'spin':'run';
-  begin('mix',d,gentle?code:FAST,[hard==='big'?100:30],{stage,got,page,as,spin:hard==='spin'});run.mix=mix;run.left=secs;awake();if(hard==='spin'){const r=run;r.quiet=(clearTimeout(r.quiet),setTimeout(()=>{if(run===r&&!r.over&&!r.stopping){countDown(r);draw()}},1000))}if(code!==FAST&&!gentle)run.burst={code}}
+function startMix(d,secs,mix=run?.mix||d.mix,as=own.hard){const{stage='all',got=[],did={}}=run||{},gentle=stage!=='still'&&hasFizz(d)&&mix==='slow',code=MIX[mix][1];const hard=mix==='fast'?as:'',page=view.name==='spin'?'spin':'run';
+  begin('mix',d,gentle?code:FAST,[hard==='big'?100:30],{stage,got,page,as,spin:hard==='spin',did,secs,sheet:page==='run'});run.mix=mix;run.left=secs;awake();if(hard==='spin'){const r=run;r.quiet=(clearTimeout(r.quiet),setTimeout(()=>{if(run===r&&!r.over&&!r.stopping){countDown(r);draw()}},1000))}if(code!==FAST&&!gentle)run.burst={code}}
 function burstOver(r){r.ack=setTimeout(()=>{if(run!==r||r.over||r.stopping)return;r.burst.ending=true;send('202').catch(()=>{});
   r.quiet=setTimeout(()=>{if(run===r&&!r.over)stop('The shaker did not switch speed, so mixing was stopped.')},4000)},BURST)}
 function realSpeed(r){clearTimeout(r.quiet);const code=r.burst.code;r.burst=null;r.step=-1;
@@ -408,7 +418,7 @@ function realSpeed(r){clearTimeout(r.quiet);const code=r.burst.code;r.burst=null
   send(frame(code,[30])).catch(()=>{if(run===r)finish('Could not reach the shaker. If the motor is running, use its power button.')})}
 function countDown(r){if(r.tick)return;const show=()=>r.text='Mixing, '+r.left+' s left';show();
   r.tick=setInterval(()=>{if(run!==r||r.over)return clearInterval(r.tick);r.left--;if(r.left<=0)stop('Mixed. Check that the motor has stopped before you open the lid.',true);else{show();draw()}},1000)}
-function finish(text,ok=false){if(!run)return;lock?.release?.();lock=null;run.over=true;run.ok=ok;run.text=text;clearTimeout(run.quiet);clearInterval(run.tick);clearTimeout(run.ack);draw()}
+function finish(text,ok=false){if(!run)return;lock?.release?.();lock=null;run.over=true;run.ok=ok;run.text=text;if(ok&&run.kind==='mix'){run.did={...run.did,[run.stage]:run.secs};view.sheet=false}clearTimeout(run.quiet);clearInterval(run.tick);clearTimeout(run.ack);draw()}
 /* A stop only counts once the shaker answers 202,401. */
 function stop(text,ok=false){const r=run;if(!r||r.over||r.stopping)return;r.stopping={text,ok};clearInterval(r.tick);clearTimeout(r.quiet);r.text='Stopping…';draw();
   let tries=0;const again=()=>{if(run!==r||r.over)return;if(tries++>=3)return r.spun?finish(text,ok):finish('The shaker did not confirm the stop. If the motor is running, use its power button.');
@@ -587,7 +597,7 @@ drink(){const d=drinks.find(x=>x.id===view.id);if(!d)return screens.list();const
     start.replaceChildren(h('button',{className:'go wide',disabled:!link||many||bad||!m.items.length,onclick:()=>startPour(m)},!link?'Connect the shaker to pour':!m.items.length?'Nothing to pour':'Start pouring'),
       h('p',{className:'soft'},'Empty shaker, lid off, on a flat surface. The motor stays off while you pour.'));
     panel.replaceChildren(...[
-      h('ul',{className:'plates'},pours.map((x,n)=>x.a?added(x.a,n+1):row(x.i,x.k,n+1)),rest.map(x=>x.a?added(x.a):row(x.i,x.k)),byHand(d,b.x,m.items.length)),
+      h('ul',{className:'plates'},pours.flatMap((x,n)=>[twoPours(m)&&late(x.i)&&(!n||!late(pours[n-1].i))&&h('li',{className:'ing mix'},h('i',{},'≈'),h('span',{},'Mix',h('small',{},'The app stops here so you can mix')),h('span',{})),x.a?added(x.a,n+1):row(x.i,x.k,n+1)]),rest.map(x=>x.a?added(x.a):row(x.i,x.k)),byHand(d,b.x,m.items.length)),
       h('p',{className:'soft'},bad?'Type a number from 0.25 to 50.':'In the shaker: '+oz(ml)+(b.x===1?'':', '+b.x+' drinks')+'.'),
       full&&fits.length>0&&room>0&&h('button',{className:'wide',onclick:()=>{fits.forEach(k=>b.off.add(k));fill()}},'Leave out the '+joined(fits.map(k=>d.items[k].name)).toLowerCase()+' and add it later'),
       many&&h('p',{style:'color:var(--stop);font-weight:700'},'The shaker can pour 14 ingredients at most.'),
@@ -606,18 +616,22 @@ run(){const mixer=(r,d)=>{const fizz=fizzIn(r),plan=fizz||d.mix==='none'?'slow':
       h('p',{className:'soft',id:'speed'},'Speed. Suggested: '+MIX[plan][0]),
       h('div',{className:'chips three',role:'group','aria-labelledby':'speed'},['slow','medium','fast'].map(k=>h('button',{'aria-pressed':String(k===now),onclick:()=>{r.mix=k;draw()}},MIX[k][0]))),
       h('div',{className:'times'},[5,10,15,30].map(s=>h('button',{className:'go',disabled:!link,onclick:()=>startMix(d,s,now)},verb+' '+s+' s'))),h('button',{className:'lea wide',onclick:()=>go('spin',{back:r})},'Too weak? Find the strongest spin'))};
-  const r=run,d=r.drink,busy=!r.over,rest=joined(lates(d).map(i=>i.name)).toLowerCase(),mixed=r.kind==='mix';
-  const more=()=>h('div',{},mixed?h('p',{},'Take the lid off, then pour the last part.'):h('p',{},'Mix this first, before the '+rest+' goes in.'));
-  const pourRest=()=>h('button',{className:mixed||r.stage==='rest'?'go wide':'wide',disabled:!link,onclick:()=>startRest(d,r.got)},mixed||r.stage==='rest'?'Pour the '+rest:'Skip mixing and pour the '+rest);
+  const r=run,d=r.drink,busy=!r.over,rest=joined(lates(d).map(i=>i.name)).toLowerCase(),two=twoPours(d),first=two?'still':'all',did=r.did||{},ready=!busy&&(r.ok||r.kind==='mix');
+  if(view.sheet){const box=busy?[h('h2',{},'Mixing'),h('div',{className:'msg',role:'status'},r.text),h('p',{className:'soft'},(fizzIn(r)?'Keep the lid loose, your hands clear':'Keep the lid on')+' and this screen open. The shaker’s power button also stops the motor.'),h('button',{className:'stop wide',disabled:!!r.stopping,onclick:()=>stop('Cancelled')},'Stop')]
+      :[h('h2',{},'Mix'),!r.ok&&h('div',{className:'msg',role:'status'},r.text),mixer(r,d),h('button',{className:'wide',onclick:()=>{view.sheet=false;draw()}},'Close')];$('sheet').replaceChildren(...box.filter(Boolean))}
+  /* The mix sits where it happens: before anything fizzy, or after the last pour. */
+  const mixRow=key=>{const on=ready&&r.stage===key,word=key==='rest'||fizzIn({...r,stage:key,drink:d})||d.mix==='none'?'Stir':'Mix',note=did[key]?'Mixed for '+did[key]+' s':key==='still'?(on?'Lid on. The '+rest+' goes in after':'Before the '+rest):on?'If you want to':'After the last pour';
+    return h('li',{className:'ing mix'+(did[key]?' done':on?' now':'')},h('i',{},did[key]?'✓':'≈'),h('span',{},word,h('small',{},note)),on?h('button',{className:'do',disabled:!link,onclick:()=>{view.sheet=true;draw();$('sheet').focus({preventScroll:true})}},did[key]?'Again':word):h('span',{}))};
+  const rows=d.items.map((i,k)=>h('li',{className:'ing'+(r.got[k]!=null?' done':busy&&r.kind==='pour'&&k===r.from+r.step?' now':'')},h('i',{},r.got[k]!=null?'✓':String(k+1)),h('span',{},i.name),h('span',{},r.got[k]!=null?'Poured '+Math.round(r.got[k])+' of '+i.ml:i.ml+' ml')));
+  rows.splice(two?d.items.length-lates(d).length:rows.length,0,mixRow(first));if(two&&r.stage==='rest'&&ready)rows.push(mixRow('rest'));
+  const mixed=!!did.still,pour=!busy&&two&&(ready&&r.stage==='still'||!r.ok&&r.stage==='rest'&&r.kind==='pour');
   return[pic(d.src||d,'stage small'),plate(d.src||d,d.name+(d.x&&d.x!==1?' × '+d.x:'')),h('div',{className:'msg',role:'status'},r.text),
-    r.kind==='pour'&&h('ul',{className:'plates'},d.items.map((i,k)=>h('li',{className:'ing'+(r.got[k]!=null?' done':busy&&k===r.from+r.step?' now':'')},h('i',{},r.got[k]!=null?'✓':String(k+1)),h('span',{},i.name),h('span',{},r.got[k]!=null?'Poured '+Math.round(r.got[k])+' of '+i.ml:i.ml+' ml'))),laterRows(d),byHand(d.src||d,d.x||1,d.items.length)),
-    r.kind==='mix'&&busy&&h('p',{className:'soft'},(fizzIn(r)?'Keep the lid loose, your hands clear':'Keep the lid on')+' and this screen open. The shaker’s power button also stops the motor.'),
-    busy&&h('button',{className:'stop wide',disabled:!!r.stopping,onclick:()=>stop('Cancelled')},'Stop'),
-    !busy&&r.ok&&r.stage==='still'&&more(),!busy&&r.ok&&r.stage==='still'&&mixed&&pourRest(),
-    !busy&&r.ok&&mixer(r,d),
-    !busy&&(r.ok&&r.stage==='still'&&!mixed||!r.ok&&r.stage==='rest'&&r.kind==='pour')&&pourRest(),
-    !busy&&r.ok&&!link&&h('p',{className:'soft'},'Reconnect at the top to keep going. Your drink is still here.'),
-    !busy&&r.ok&&mixed&&d.later?.length>0&&h('p',{},'Still to add: '+joined(d.later.map(i=>oz(i.ml)+' '+i.name.toLowerCase()))+(d.x>1?', or '+joined(d.later.map(i=>oz(i.each)))+' in each drink':'')+'.'),
+    h('ul',{className:'plates'},rows,laterRows(d),byHand(d.src||d,d.x||1,d.items.length)),
+    busy&&!view.sheet&&h('button',{className:'stop wide',disabled:!!r.stopping,onclick:()=>stop('Cancelled')},'Stop'),
+    pour&&mixed&&h('p',{},'Take the lid off first.'),
+    pour&&h('button',{className:mixed||r.stage==='rest'?'go wide':'wide',disabled:!link,onclick:()=>startRest(d,r.got)},mixed||r.stage==='rest'?'Pour the '+rest:'Skip mixing and pour the '+rest),
+    ready&&!link&&h('p',{className:'soft'},'Reconnect at the top to keep going. Your drink is still here.'),
+    !busy&&r.ok&&r.kind==='mix'&&d.later?.length>0&&h('p',{},'Still to add: '+joined(d.later.map(i=>oz(i.ml)+' '+i.name.toLowerCase()))+(d.x>1?', or '+joined(d.later.map(i=>oz(i.each)))+' in each drink':'')+'.'),
     !busy&&serveCard(d.src||d),!busy&&stepList(d.src||d),
     !busy&&h('button',{className:'wide',onclick:()=>{run=null;batch=null;go('list')}},'Done')]},
 spin(){const water={id:'spin-test',name:'Spin test',mix:'fast',note:'',full:true,items:[{name:'Water',ml:30}]},r=run?.page==='spin'?run:null,busy=!!r&&!r.over;
@@ -695,6 +709,8 @@ more(){const t=h('textarea',{rows:6,value:JSON.stringify(own),'aria-label':'Back
       h('button',{onclick:()=>{try{const a=JSON.parse(t.value);if(!Array.isArray(a?.mine)||!Array.isArray(a.gone)||!a.mine.every(d=>valid(d)&&typeof d.id==='string'))throw 0;const mine=a.mine.map(d=>({id:d.id,name:d.name,mix:d.mix,note:String(d.note||''),...(d.full===true?{full:true}:{}),...own2(d),items:d.items.map(({name,ml,top,about})=>({name,ml,...(top===true?{top}:{}),...(about===true?{about}:{})}))}));if(!keepOwn({mine,gone:a.gone.map(String),bar:Array.isArray(a.bar)?a.bar.filter(x=>typeof x==='string'&&x.trim()):[],lists:cleanLists(a.lists),glasses:cleanGlasses(a.glasses),hard:cleanHard(a.hard)}))throw 0;m.textContent='Restored your '+mine.length+' drinks, your bar and your lists'}catch{m.textContent='That is not a complete backup, so nothing changed.'}}},'Restore')),m,
     h('p',{},h('a',{href:'drinks-credits.txt',style:'color:var(--text)'},'Where the drinks and stories come from')),h('button',{className:'lea wide',onclick:()=>go('spin')},'Find the strongest spin'),h('h2',{},'Shaker log'),h('div',{id:'log'},lines.join('\n')||'Nothing yet')]}
 };
-function draw(){app.replaceChildren(...screens[view.name]().filter(Boolean));$('bar').inert=!!(run&&!run.over)}
+function draw(){if(view.sheet&&(!run||run.over&&!link))view.sheet=false;app.replaceChildren(...screens[view.name]().filter(Boolean));const up=!!view.sheet,sheet=$('sheet');
+  sheet.classList.toggle('open',up);$('veil').classList.toggle('open',up);sheet.inert=!up;app.inert=up;$('bar').inert=up||!!(run&&!run.over)}
+const shut=()=>{if(view.sheet&&run?.over){view.sheet=false;draw()}};$('veil').onclick=shut;document.addEventListener('keydown',e=>{if(e.key==='Escape')shut()});
 $('connect').onclick=connect;drinks=merge();draw();library().then(loadStories);loadPhotos();
 </script></body></html>
