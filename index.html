@@ -90,6 +90,9 @@ details.more{margin:12px 0}details.more summary{min-height:48px;display:flex;ali
 /* The mix step in a list, and the panel that slides up for it. */
 .ing.mix{grid-template-columns:32px minmax(0,1fr) auto;min-height:60px;background:linear-gradient(#ffffff12,#00000026),#43332d}.ing.mix.now{background:linear-gradient(#ffffff1a,#0002),#1d4f4a}
 .ing .do{width:auto;min-width:104px;min-height:48px;padding:0 18px;border:1px solid #0b4f49;border-radius:12px;color:var(--goInk);text-shadow:0 1px 0 #ffffff59;font:800 22px/1 var(--display);background:linear-gradient(#ffffff38,#ffffff12 48%,#fff0 49%),linear-gradient(var(--go1),var(--go2) 46%,var(--go3) 56%,var(--go2) 78%,var(--go4));box-shadow:inset 0 1.5px 0 #ffffffb3,inset 0 -1.5px 0 #ffffff59,var(--drop)}
+.ing .acts{display:flex;gap:7px}.ing .acts .do{min-width:76px;padding:0 12px}
+.ing .do.alt{color:var(--mInk);border-color:var(--mEdge);text-shadow:none;background:linear-gradient(#ffffff26,#fff0 45%,#0000001f),var(--brush),linear-gradient(98deg,var(--m1),var(--m2) 28%,var(--m3) 52%,var(--m2) 80%,var(--m1));background-size:auto,360px 120px,auto;box-shadow:inset 0 1.5px 0 var(--mTop),inset 0 -2px 1px var(--mLow),var(--drop)}
+.plate+.msg{position:sticky;top:calc(70px + env(safe-area-inset-top));z-index:2}
 .ing .do:active{box-shadow:inset 0 3px 7px #000a}
 #veil{position:fixed;inset:0;z-index:8;background:#000a;visibility:hidden;opacity:0}
 #sheet{position:fixed;inset:auto 0 0;z-index:9;max-width:540px;max-height:88vh;overflow:auto;margin:auto;padding:12px 16px calc(18px + env(safe-area-inset-bottom));border-radius:22px 22px 0 0;background:linear-gradient(var(--card1),var(--card2));box-shadow:inset 0 1px 0 #ffffff59,0 -8px 30px #000b;transform:translateY(105%);visibility:hidden}
@@ -392,14 +395,14 @@ async function byLink(u){const url=new URL(u);url.hash='';
 /* ---- drink in progress ---- */
 function begin(kind,drink,code,list,more={}){
   run={kind,drink,step:-1,from:0,got:[],stage:'all',over:false,...more,text:kind==='mix'?'Starting the motor…':'Starting…'};
-  const r=run;if(more.sheet){view={name:'run',sheet:true};draw()}else go(more.page||'run');
+  const r=run;if(more.sheet!=null){view={name:'run',sheet:more.sheet};draw()}else go(more.page||'run');
   r.quiet=setTimeout(()=>{if(run===r&&r.step<0&&!r.over)stop('The shaker did not start. Check that it is on and standing flat.')},8000);
   send(r.spin?'215':frame(code,list)).catch(()=>{if(run===r)finish('Could not reach the shaker. If the motor is running, use its power button.')});
 }
 /* A drink that gets mixed and has fizz is poured in two goes: everything still, mix with the lid on, then the fizz. */
 const firstStage=d=>twoPours(d)?'still':'all',lates=d=>d.items.filter(late);
 const startPour=d=>begin('pour',d,'206',(twoPours(d)?d.items.filter(i=>!late(i)):d.items).map(i=>i.ml),{stage:firstStage(d)});
-const startRest=(d,got)=>{const from=d.items.length-lates(d).length;begin('pour',d,'206',lates(d).map(i=>i.ml),{stage:'rest',from,got:got.slice(0,from),did:run?.did})};
+const startRest=(d,got)=>{const from=d.items.length-lates(d).length;begin('pour',d,'206',lates(d).map(i=>i.ml),{stage:'rest',from,got:got.slice(0,from),did:run?.did,sheet:false})};
 const fizzIn=r=>r.stage!=='still'&&hasFizz(r.drink);
 /* The shaker spends about 2 s on checks before the motor runs, so the countdown starts at its 218 reply. */
 /* The blades can stick from rest at slow and medium, so those start with a short burst on fast:
@@ -410,7 +413,7 @@ async function awake(){const r=run;try{const l=await navigator.wakeLock?.request
 const FAST='200',BURST=1000;
 /* Hard can start the motor three ways. '' is 200 with 30, 'big' is 200 with 100 as in the Android app, 'spin' is its manual spin, 215 to start and 216 to stop. */
 function startMix(d,secs,mix=run?.mix||d.mix,as=own.hard){const{stage='all',got=[],did={}}=run||{},gentle=stage!=='still'&&hasFizz(d)&&mix==='slow',code=MIX[mix][1];const hard=mix==='fast'?as:'',page=view.name==='spin'?'spin':'run';
-  begin('mix',d,gentle?code:FAST,[hard==='big'?100:30],{stage,got,page,as,spin:hard==='spin',did,secs,sheet:page==='run'});run.mix=mix;run.left=secs;awake();if(hard==='spin'){const r=run;r.quiet=(clearTimeout(r.quiet),setTimeout(()=>{if(run===r&&!r.over&&!r.stopping){countDown(r);draw()}},1000))}if(code!==FAST&&!gentle)run.burst={code}}
+  begin('mix',d,gentle?code:FAST,[hard==='big'?100:30],{stage,got,page,as,spin:hard==='spin',did,secs,sheet:page==='run'||null});run.mix=mix;run.left=secs;awake();if(hard==='spin'){const r=run;r.quiet=(clearTimeout(r.quiet),setTimeout(()=>{if(run===r&&!r.over&&!r.stopping){countDown(r);draw()}},1000))}if(code!==FAST&&!gentle)run.burst={code}}
 function burstOver(r){r.ack=setTimeout(()=>{if(run!==r||r.over||r.stopping)return;r.burst.ending=true;send('202').catch(()=>{});
   r.quiet=setTimeout(()=>{if(run===r&&!r.over)stop('The shaker did not switch speed, so mixing was stopped.')},4000)},BURST)}
 function realSpeed(r){clearTimeout(r.quiet);const code=r.burst.code;r.burst=null;r.step=-1;
@@ -620,16 +623,14 @@ run(){const mixer=(r,d)=>{const fizz=fizzIn(r),plan=fizz||d.mix==='none'?'slow':
   if(view.sheet){const box=busy?[h('h2',{},'Mixing'),h('div',{className:'msg',role:'status'},r.text),h('p',{className:'soft'},(fizzIn(r)?'Keep the lid loose, your hands clear':'Keep the lid on')+' and this screen open. The shaker’s power button also stops the motor.'),h('button',{className:'stop wide',disabled:!!r.stopping,onclick:()=>stop('Cancelled')},'Stop')]
       :[h('h2',{},'Mix'),!r.ok&&h('div',{className:'msg',role:'status'},r.text),mixer(r,d),h('button',{className:'wide',onclick:()=>{view.sheet=false;draw()}},'Close')];$('sheet').replaceChildren(...box.filter(Boolean))}
   /* The mix sits where it happens: before anything fizzy, or after the last pour. */
-  const mixRow=key=>{const on=ready&&r.stage===key,word=key==='rest'||fizzIn({...r,stage:key,drink:d})||d.mix==='none'?'Stir':'Mix',note=did[key]?'Mixed for '+did[key]+' s':key==='still'?(on?'Lid on. The '+rest+' goes in after':'Before the '+rest):on?'If you want to':'After the last pour';
-    return h('li',{className:'ing mix'+(did[key]?' done':on?' now':'')},h('i',{},did[key]?'✓':'≈'),h('span',{},word,h('small',{},note)),on?h('button',{className:'do',disabled:!link,onclick:()=>{view.sheet=true;draw();$('sheet').focus({preventScroll:true})}},did[key]?'Again':word):h('span',{}))};
-  const rows=d.items.map((i,k)=>h('li',{className:'ing'+(r.got[k]!=null?' done':busy&&r.kind==='pour'&&k===r.from+r.step?' now':'')},h('i',{},r.got[k]!=null?'✓':String(k+1)),h('span',{},i.name),h('span',{},r.got[k]!=null?'Poured '+Math.round(r.got[k])+' of '+i.ml:i.ml+' ml')));
+  const mixRow=key=>{const on=ready&&r.stage===key,word=key==='rest'||fizzIn({...r,stage:key,drink:d})||d.mix==='none'?'Stir':'Mix',ask=on&&key==='still',note=did[key]?ask?'Lid off, tap Done':did[key]+' seconds':key==='still'?(on?'Lid on. The '+rest+' goes in after':'Before the '+rest):on?'If you want to':'After the last pour';
+    return h('li',{className:'ing mix'+(did[key]?' done':on?' now':'')},h('i',{},did[key]?'✓':'≈'),h('span',{},did[key]?'Mixed':word,h('small',{},note)),on?h('span',{className:'acts'},h('button',{className:'do'+(did[key]?' alt':''),disabled:!link,onclick:()=>{view.sheet=true;draw();$('sheet').focus({preventScroll:true})}},did[key]?'Again':word),ask&&h('button',{className:'do'+(did[key]?'':' alt'),'aria-label':(did[key]?'Done, pour the ':'Skip mixing and pour the ')+rest,disabled:!link,onclick:()=>startRest(d,r.got)},did[key]?'Done':'Skip')):h('span',{}))};
+  const again=!busy&&two&&!r.ok&&r.stage==='rest'&&r.kind==='pour'?d.items.length-lates(d).length:-1;
+  const rows=d.items.map((i,k)=>h('li',{className:'ing'+(r.got[k]!=null?' done':busy&&r.kind==='pour'&&k===r.from+r.step?' now':'')},h('i',{},r.got[k]!=null?'✓':String(k+1)),h('span',{},i.name),h('span',{},r.got[k]!=null?'Poured '+Math.round(r.got[k])+' of '+i.ml:i.ml+' ml',k===again&&h('button',{className:'do',style:'margin-left:10px',disabled:!link,onclick:()=>startRest(d,r.got)},'Pour'))));
   rows.splice(two?d.items.length-lates(d).length:rows.length,0,mixRow(first));if(two&&r.stage==='rest'&&ready)rows.push(mixRow('rest'));
-  const mixed=!!did.still,pour=!busy&&two&&(ready&&r.stage==='still'||!r.ok&&r.stage==='rest'&&r.kind==='pour');
   return[pic(d.src||d,'stage small'),plate(d.src||d,d.name+(d.x&&d.x!==1?' × '+d.x:'')),h('div',{className:'msg',role:'status'},r.text),
     h('ul',{className:'plates'},rows,laterRows(d),byHand(d.src||d,d.x||1,d.items.length)),
     busy&&!view.sheet&&h('button',{className:'stop wide',disabled:!!r.stopping,onclick:()=>stop('Cancelled')},'Stop'),
-    pour&&mixed&&h('p',{},'Take the lid off first.'),
-    pour&&h('button',{className:mixed||r.stage==='rest'?'go wide':'wide',disabled:!link,onclick:()=>startRest(d,r.got)},mixed||r.stage==='rest'?'Pour the '+rest:'Skip mixing and pour the '+rest),
     ready&&!link&&h('p',{className:'soft'},'Reconnect at the top to keep going. Your drink is still here.'),
     !busy&&r.ok&&r.kind==='mix'&&d.later?.length>0&&h('p',{},'Still to add: '+joined(d.later.map(i=>oz(i.ml)+' '+i.name.toLowerCase()))+(d.x>1?', or '+joined(d.later.map(i=>oz(i.each)))+' in each drink':'')+'.'),
     !busy&&serveCard(d.src||d),!busy&&stepList(d.src||d),
